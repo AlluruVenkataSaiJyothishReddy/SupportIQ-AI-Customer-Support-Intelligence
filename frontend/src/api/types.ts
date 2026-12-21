@@ -41,6 +41,7 @@ export interface CategoryCount {
 export interface AgentRow {
   name: string;
   handled: number;
+  resolved: number;
   resolution_rate: number | null;
   first_reply_minutes: number | null;
   satisfaction: number | null;
@@ -63,21 +64,201 @@ export interface Overview {
   agent_names_visible: boolean;
 }
 
+export interface Customer {
+  id: string;
+  name: string;
+  company: string | null;
+}
+
+export interface Person {
+  id: string;
+  full_name: string;
+}
+
 export interface Ticket {
   id: string;
   reference: string;
   created_at: string;
   subject: string;
-  customer: { id: string; name: string; company: string | null };
+  customer: Customer;
+  assignee: Person | null;
   category: string;
   priority: string;
   status: string;
+  sentiment: string | null;
   ai_involvement: string;
   is_demo: boolean;
 }
 
 export interface TicketPage {
-  dataset: Dataset;
   total: number;
   items: Ticket[];
+}
+
+export interface Message {
+  id: string;
+  created_at: string;
+  sender: string;
+  author: string;
+  body: string;
+  sentiment: string | null;
+}
+
+export interface TicketEvent {
+  occurred_at: string;
+  actor: string;
+  event: string;
+  detail: Record<string, string | null>;
+}
+
+export interface TicketDetail extends Ticket {
+  description: string;
+  channel: string;
+  order_reference: string | null;
+  customer_email: string;
+  first_response_at: string | null;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  csat_score: number | null;
+  events: TicketEvent[];
+  messages: Message[];
+}
+
+export interface Order {
+  mode: string;
+  is_real: boolean;
+  reference: string;
+  status: string;
+  total: string;
+  refundable: string;
+  currency: string;
+  can_cancel: boolean;
+}
+
+export interface Operation {
+  id: string;
+  mode: string;
+  status: string;
+  provider_reference: string | null;
+  detail: string | null;
+}
+
+export interface Approval {
+  id: string;
+  ticket_id: string;
+  action: string;
+  mode: string;
+  arguments: { order_reference: string; reason: string; amount?: string; currency?: string };
+  status: string;
+  created_at: string;
+  expires_at: string;
+  proposed_by_ai: boolean;
+  decided_at: string | null;
+  decision_note: string | null;
+  operation: Operation | null;
+  ticket_reference: string;
+  ticket_subject: string;
+  customer_name: string;
+  is_demo: boolean;
+  requested_by_name: string;
+  reviewer_name: string | null;
+  cannot_decide: string | null;
+}
+
+export interface Conversation {
+  id: string;
+  created_at: string;
+  customer: Customer;
+  channel: string;
+  handled_by: string;
+  ticket_id: string | null;
+  ticket_reference: string | null;
+  preview: string;
+  is_demo: boolean;
+}
+
+export interface ConversationPage {
+  total: number;
+  items: Conversation[];
+}
+
+export interface ConversationDetail extends Conversation {
+  messages: Message[];
+}
+
+export interface AgentReport {
+  ai: AgentRow;
+  team: AgentRow;
+  agents: AgentRow[];
+  agent_names_visible: boolean;
+}
+
+export interface Moods {
+  positive: number;
+  neutral: number;
+  negative: number;
+}
+
+export interface SentimentReport {
+  period: { start: string; end: string; bucket: Bucket };
+  assessed: number;
+  not_assessed: number;
+  points: (Moods & { start: string })[];
+  categories: (Moods & { category: string })[];
+  intents: CategoryCount[];
+  risk_customers: (Customer & {
+    open_tickets: number;
+    negative_tickets: number;
+    urgent_open: number;
+    escalated_open: number;
+  })[];
+}
+
+export interface Report {
+  columns: string[];
+  rows: (string | number | null)[][];
+  total: number;
+}
+
+export interface ManagedUser {
+  id: string;
+  email: string;
+  full_name: string;
+  roles: string[];
+  is_active: boolean;
+  is_demo: boolean;
+}
+
+export interface SystemStatus {
+  operations_mode: string;
+  ai_configured: boolean;
+  security_model: string;
+  security_timeout_seconds: number;
+  reviewer_refund_limit: string;
+  max_refund_amount: string;
+  approval_ttl_minutes: number;
+  session_minutes: number;
+  session_max_hours: number;
+  max_failed_logins: number;
+  lockout_minutes: number;
+}
+
+export interface SecurityEvent {
+  id: string;
+  created_at: string;
+  state: string;
+  reason: string;
+  source: string;
+  text_length: number;
+}
+
+export interface AuditEntry {
+  id: number;
+  occurred_at: string;
+  actor_name: string | null;
+  event: string;
+  outcome: string;
+  target_type: string | null;
+  target_id: string | null;
+  detail: Record<string, unknown>;
 }

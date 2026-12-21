@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime
 from typing import Literal
 
@@ -43,6 +44,7 @@ class CategoryCount(BaseModel):
 class AgentRow(BaseModel):
     name: str
     handled: int
+    resolved: int
     resolution_rate: float | None
     first_reply_minutes: float | None
     satisfaction: float | None
@@ -63,3 +65,46 @@ class Overview(BaseModel):
     team: AgentRow
     agents: list[AgentRow]
     agent_names_visible: bool
+
+
+class AgentReport(BaseModel):
+    dataset: Literal["live", "demo"]
+    ai: AgentRow
+    team: AgentRow
+    agents: list[AgentRow]
+    agent_names_visible: bool
+
+
+class SentimentPoint(BaseModel):
+    start: date
+    positive: int
+    neutral: int
+    negative: int
+
+
+class CategorySentiment(BaseModel):
+    category: str
+    positive: int
+    neutral: int
+    negative: int
+
+
+class RiskCustomer(BaseModel):
+    id: uuid.UUID
+    name: str
+    company: str | None
+    open_tickets: int
+    negative_tickets: int
+    urgent_open: int
+    escalated_open: int
+
+
+class SentimentReport(BaseModel):
+    dataset: Literal["live", "demo"]
+    period: Period
+    assessed: int
+    not_assessed: int
+    points: list[SentimentPoint]
+    categories: list[CategorySentiment]
+    intents: list[CategoryCount]
+    risk_customers: list[RiskCustomer]

@@ -4,10 +4,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import Adapter, AppSettings, DbSession, require_any
+from app.core.config import Settings
 from app.core.permissions import Permission
+from app.integrations.base import OperationsAdapter
 from app.models import ApprovalRequest, ApprovalStatus, User
 from app.schemas.approvals import ApprovalCreate, ApprovalDecision, ApprovalOut
 from app.services import approvals
+from app.services.analytics import DataSet
 
 router = APIRouter(prefix="/api/v1/approvals", tags=["approvals"])
 
@@ -21,30 +24,47 @@ Reviewer = Annotated[
 ]
 
 
-@router.post("", status_code=201, response_model=ApprovalOut)
+def _describe(
+    approval: ApprovalRequest, user: User, adapter: OperationsAdapter, settings: Settings
+) -> ApprovalOut:
+    out = ApprovalOut.model_validate(approval)
+    out.cannot_decide = approvals.why_not_decide(user, approval, adapter, settings)
+    return out
+
+
+@router.post("", status_code=201)
 def create(
     body: ApprovalCreate, db: DbSession, user: Requester, adapter: Adapter, settings: AppSettings
-) -> ApprovalRequest:
-    return approvals.create_request(db, user, body.ticket_id, body.request, adapter, settings)
+) -> ApprovalOut:
+    made = approvals.create_request(db, user, body.ticket_id, body.request, adapter, settings)
+    return _describe(made, user, adapter, settings)
 
 
-@router.get("", response_model=list[ApprovalOut])
+@router.get("")
 def list_all(
     db: DbSession,
     user: Reader,
+    adapter: Adapter,
+    settings: AppSettings,
+    ticket_id: uuid.UUID | None = None,
+    dataset: DataSet | None = None,
     status: ApprovalStatus | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> list[ApprovalRequest]:
-    return approvals.list_requests(db, user, status, limit, offset)
+) -> list[ApprovalOut]:
+    is_demo = None if dataset is None else dataset is DataSet.DEMO
+    found = approvals.list_requests(db, user, status, limit, offset, ticket_id, is_demo)
+    return [_describe(a, user, adapter, settings) for a in found]
 
 
-@router.get("/{approval_id}", response_model=ApprovalOut)
-def get(approval_id: uuid.UUID, db: DbSession, user: Reader) -> ApprovalRequest:
-    return approvals.get_request(db, user, approval_id)
+@router.get("/{approval_id}")
+def get(
+    approval_id: uuid.UUID, db: DbSession, user: Reader, adapter: Adapter, settings: AppSettings
+) -> ApprovalOut:
+    return _describe(approvals.get_request(db, user, approval_id), user, adapter, settings)
 
 
-@router.post("/{approval_id}/decision", response_model=ApprovalOut)
+@router.post("/{approval_id}/decision")
 def decide(
     approval_id: uuid.UUID,
     body: ApprovalDecision,
@@ -52,7 +72,8 @@ def decide(
     user: Reviewer,
     adapter: Adapter,
     settings: AppSettings,
-) -> ApprovalRequest:
+) -> ApprovalOut:
     """Approve or reject. A 200 means the decision was recorded; read `operation.status` for
     what happened to the action itself."""
-    return approvals.decide(db, user, approval_id, body.decision, body.note, adapter, settings)
+    decided = approvals.decide(db, user, approval_id, body.decision, body.note, adapter, settings)
+    return _describe(decided, user, adapter, settings)

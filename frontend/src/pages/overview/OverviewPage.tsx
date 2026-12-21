@@ -1,64 +1,36 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { FlaskConical } from "lucide-react";
-import { useSearchParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
-import type { Dataset, Overview, Range, TicketPage } from "../../api/types";
+import type { Overview, TicketPage } from "../../api/types";
 import { ConversationsChart } from "../../charts/ConversationsChart";
 import { HealthGauge } from "../../charts/HealthGauge";
 import { TopicsDonut } from "../../charts/TopicsDonut";
 import { ChartCard } from "../../components/ChartCard";
-import { Card, Empty, ErrorState, Segmented } from "../../components/ui";
+import { TicketTable } from "../../components/TicketTable";
+import { Card, Empty, ErrorState, Loading } from "../../components/ui";
+import { keepWithin, useDataset } from "../../dataset";
 import { bucketLabel, count, duration, percent, words } from "../../format";
+import { RangePicker, useRange } from "../../params";
 import { MetricTile } from "./MetricTile";
 import { Performance } from "./Performance";
-import { RecentTickets } from "./RecentTickets";
-
-const RANGES: { value: Range; label: string }[] = [
-  { value: "30d", label: "30 days" },
-  { value: "13w", label: "13 weeks" },
-  { value: "6m", label: "6 months" },
-  { value: "12m", label: "12 months" },
-];
-const DATASETS: { value: Dataset; label: string }[] = [
-  { value: "live", label: "Live data" },
-  { value: "demo", label: "Demo data" },
-];
 
 const points = (change: number | null) => `${Math.abs(Math.round(change ?? 0))} points`;
 
 export function OverviewPage() {
-  const [params, setParams] = useSearchParams();
-  const range = RANGES.find((r) => r.value === params.get("range"))?.value ?? "6m";
-  // Until someone chooses, the server decides: live data if there is any, otherwise demo.
-  const chosen = DATASETS.find((d) => d.value === params.get("data"))?.value;
-  const set = (key: string, value: string) =>
-    setParams(
-      (current) => {
-        current.set(key, value);
-        return current;
-      },
-      { replace: true },
-    );
-
+  const [range] = useRange();
+  const { dataset } = useDataset();
   const overview = useQuery({
-    queryKey: ["overview", range, chosen],
-    queryFn: () => api<Overview>("/analytics/overview", { query: { range, dataset: chosen } }),
-    placeholderData: keepPreviousData,
+    queryKey: ["overview", dataset, range],
+    queryFn: () => api<Overview>("/analytics/overview", { query: { range, dataset } }),
+    placeholderData: keepWithin(dataset),
   });
   const tickets = useQuery({
-    queryKey: ["tickets", "recent", chosen],
-    queryFn: () => api<TicketPage>("/tickets", { query: { limit: 10, dataset: chosen } }),
+    queryKey: ["tickets", "recent", dataset],
+    queryFn: () => api<TicketPage>("/tickets", { query: { limit: 10, dataset } }),
   });
 
   const data = overview.data;
   if (overview.isError) return <ErrorState error={overview.error} retry={() => overview.refetch()} />;
-  if (!data) {
-    return (
-      <p role="status" className="py-24 text-center text-ink-3 text-sm">
-        Loading the overview…
-      </p>
-    );
-  }
+  if (!data) return <Loading>Loading the overview…</Loading>;
 
   const { bucket } = data.period;
   const hasConversations = data.conversations.some((p) => p.ai + p.human > 0);
@@ -67,20 +39,9 @@ export function OverviewPage() {
 
   return (
     <div className={overview.isPlaceholderData ? "opacity-60 transition-opacity" : ""}>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Segmented label="Period" options={RANGES} value={range} onChange={(v) => set("range", v)} />
-        <Segmented label="Data" options={DATASETS} value={data.dataset} onChange={(v) => set("data", v)} />
+      <div className="mb-5">
+        <RangePicker />
       </div>
-
-      {data.dataset === "demo" && (
-        <p className="mb-5 flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/8 px-4 py-3 text-sm">
-          <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-          <span>
-            <strong className="font-semibold">Demo data.</strong> Every customer, agent and number on
-            this page is invented. None of it measures real support or AI performance.
-          </span>
-        </p>
-      )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -137,10 +98,12 @@ export function OverviewPage() {
           <Card title="Recent customer tickets">
             {tickets.isError ? (
               <ErrorState error={tickets.error} retry={() => tickets.refetch()} />
-            ) : tickets.data ? (
-              <RecentTickets tickets={tickets.data.items} />
-            ) : (
+            ) : !tickets.data ? (
               <Empty>Loading tickets…</Empty>
+            ) : tickets.data.items.length === 0 ? (
+              <Empty>No tickets yet.</Empty>
+            ) : (
+              <TicketTable tickets={tickets.data.items} />
             )}
           </Card>
         </div>

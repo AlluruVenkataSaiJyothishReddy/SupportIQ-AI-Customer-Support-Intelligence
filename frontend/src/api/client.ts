@@ -7,12 +7,16 @@ export class ApiError extends Error {
   }
 }
 
-type Query = Record<string, string | number | undefined>;
+export type Query = Record<string, string | number | boolean | undefined>;
 
-export async function api<T>(
-  path: string,
-  { method = "GET", body, query = {} }: { method?: string; body?: unknown; query?: Query } = {},
-): Promise<T> {
+interface Options {
+  method?: string;
+  body?: unknown;
+  query?: Query;
+}
+
+/** Sends a request, and throws an ApiError unless the server accepted it. */
+async function send(path: string, { method = "GET", body, query = {} }: Options): Promise<Response> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) params.set(key, String(value));
@@ -30,14 +34,28 @@ export async function api<T>(
   } catch {
     throw new ApiError(0, "Cannot reach the server. Check that it is running, then try again.");
   }
-  if (response.status === 204) return undefined as T;
-
+  if (response.ok) return response;
   const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new ApiError(
-      response.status,
-      data?.error?.message ?? `The server returned an error (${response.status}).`,
-    );
-  }
-  return data as T;
+  throw new ApiError(
+    response.status,
+    data?.error?.message ?? `The server returned an error (${response.status}).`,
+  );
+}
+
+export async function api<T>(path: string, options: Options = {}): Promise<T> {
+  const response = await send(path, options);
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+}
+
+/** Saves a file from the server. Returns the response headers. */
+export async function download(path: string, query: Query): Promise<Headers> {
+  const response = await send(path, { query });
+  const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name ?? "download";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return response.headers;
 }

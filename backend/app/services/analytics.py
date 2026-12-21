@@ -5,7 +5,7 @@ nothing to measure is None, not zero.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 
 from sqlalchemy import Select, exists, func, select
@@ -15,6 +15,9 @@ from app.core.security import utcnow
 from app.models import (
     AIInvolvement,
     Conversation,
+    Customer,
+    Message,
+    MessageSender,
     ResolvedBy,
     Sentiment,
     Ticket,
@@ -25,13 +28,18 @@ from app.models import (
     User,
 )
 from app.schemas.analytics import (
+    AgentReport,
     AgentRow,
     CategoryCount,
+    CategorySentiment,
     ConversationPoint,
     HealthScore,
     Metric,
     Overview,
     Period,
+    RiskCustomer,
+    SentimentPoint,
+    SentimentReport,
 )
 
 # Published in the API response and in docs/analytics.md, so the score is never a black box.
@@ -39,6 +47,14 @@ HEALTH_WEIGHTS = {"satisfaction": 0.5, "sentiment": 0.3, "no_escalation": 0.2}
 TOP_AGENTS = 3
 # Below this, a change against the period before is mostly chance, so none is given.
 MIN_COMPARISON_SAMPLE = 20
+RISK_CUSTOMERS = 10
+
+# For tickets that are still open.
+AT_RISK = (
+    (Ticket.sentiment == Sentiment.NEGATIVE)
+    | (Ticket.priority == TicketPriority.URGENT)
+    | (Ticket.status == TicketStatus.ESCALATED)
+)
 
 
 class DataSet(StrEnum):
@@ -160,17 +176,23 @@ def _health(db: Session, demo: bool, window: Window, satisfaction: float | None)
         score = round(10 * sum(HEALTH_WEIGHTS[name] * value for name, value in parts.items()))
 
     unresolved = Ticket.status != TicketStatus.RESOLVED
-    at_risk = (
-        (Ticket.sentiment == Sentiment.NEGATIVE)
-        | (Ticket.priority == TicketPriority.URGENT)
-        | (Ticket.status == TicketStatus.ESCALATED)
-    )
     open_now, risky = db.execute(
-        select(total, total.filter(at_risk)).where(Ticket.is_demo == demo, unresolved)
+        select(total, total.filter(AT_RISK)).where(Ticket.is_demo == demo, unresolved)
     ).one()
     return HealthScore(
         score=score, parts=parts, weights=HEALTH_WEIGHTS, open_tickets=open_now, at_risk=risky
     )
+
+
+def _bucket_starts(window: Window) -> list[date]:
+    starts, day = [], window.start.date()
+    while day <= window.end.date():
+        starts.append(day)
+        if window.bucket == "month":
+            day = (day + timedelta(days=32)).replace(day=1)
+        else:
+            day += timedelta(days=7 if window.bucket == "week" else 1)
+    return starts
 
 
 def _conversations(db: Session, demo: bool, window: Window) -> list[ConversationPoint]:
@@ -188,15 +210,12 @@ def _conversations(db: Session, demo: bool, window: Window) -> list[Conversation
     )
     found = {when.date(): (ai, count - ai) for when, ai, count in rows}
 
-    points, day = [], window.start.date()
-    while day <= window.end.date():
-        ai, human = found.get(day, (0, 0))  # a quiet period is a real zero
-        points.append(ConversationPoint(start=day, ai=ai, human=human))
-        if window.bucket == "month":
-            day = (day + timedelta(days=32)).replace(day=1)
-        else:
-            day += timedelta(days=7 if window.bucket == "week" else 1)
-    return points
+    # A quiet period is a real zero.
+    return [
+        ConversationPoint(start=day, ai=ai, human=human)
+        for day in _bucket_starts(window)
+        for ai, human in [found.get(day, (0, 0))]
+    ]
 
 
 def _categories(db: Session, demo: bool, window: Window) -> list[CategoryCount]:
@@ -215,7 +234,7 @@ def _categories(db: Session, demo: bool, window: Window) -> list[CategoryCount]:
 
 
 def _performance(
-    db: Session, demo: bool, window: Window, show_names: bool
+    db: Session, demo: bool, window: Window, show_names: bool, limit: int | None
 ) -> tuple[AgentRow, AgentRow, list[AgentRow]]:
     """Results for tickets opened in the window: AI, the whole team, and the busiest agents."""
     total = func.count()
@@ -232,6 +251,7 @@ def _performance(
         return AgentRow(
             name=name,
             handled=handled,
+            resolved=resolved,
             resolution_rate=_share(resolved, handled),
             first_reply_minutes=_minutes(reply),
             satisfaction=_share(happy, rated),
@@ -254,7 +274,7 @@ def _performance(
         .join(User, User.id == Ticket.assignee_id)
         .group_by(User.id, User.full_name)
         .order_by(total.desc(), User.full_name)
-        .limit(TOP_AGENTS)
+        .limit(limit)
     )
     return ai, team, [row(r[-1], r[:-1]) for r in rows]
 
@@ -272,7 +292,7 @@ def overview(
             Ticket.is_demo == demo, Ticket.status != TicketStatus.RESOLVED
         )
     ).one()
-    ai, team, agents = _performance(db, demo, window, show_agent_names)
+    ai, team, agents = _performance(db, demo, window, show_agent_names, TOP_AGENTS)
     return Overview(
         dataset=dataset.value,
         period=Period(start=window.start, end=window.end, bucket=window.bucket),
@@ -288,4 +308,105 @@ def overview(
         team=team,
         agents=agents,
         agent_names_visible=show_agent_names,
+    )
+
+
+def agent_report(
+    db: Session, dataset: DataSet | None, range_: Range, show_agent_names: bool
+) -> AgentReport:
+    dataset = dataset or default_dataset(db)
+    window = window_for(range_, utcnow())
+    ai, team, agents = _performance(
+        db, dataset is DataSet.DEMO, window, show_agent_names, limit=None
+    )
+    return AgentReport(
+        dataset=dataset.value,
+        ai=ai,
+        team=team,
+        agents=agents,
+        agent_names_visible=show_agent_names,
+    )
+
+
+def sentiment(db: Session, dataset: DataSet | None, range_: Range) -> SentimentReport:
+    dataset = dataset or default_dataset(db)
+    demo = dataset is DataSet.DEMO
+    window = window_for(range_, utcnow())
+    total = func.count()
+    moods = [total.filter(Ticket.sentiment == s) for s in ("positive", "neutral", "negative")]
+
+    def grouped(column):
+        query = select(column, *moods).where(Ticket.is_demo == demo).group_by(column)
+        return {row[0]: row[1:] for row in db.execute(_in(query, Ticket.created_at, window))}
+
+    def named(values) -> dict[str, int]:
+        return dict(zip(("positive", "neutral", "negative"), values, strict=True))
+
+    bucket = func.date_trunc(window.bucket, func.timezone("UTC", Ticket.created_at))
+    by_time = {start.date(): values for start, values in grouped(bucket).items()}
+    by_category = grouped(Ticket.category)
+    opened, assessed = db.execute(
+        _in(
+            select(total, func.count(Ticket.sentiment)).where(Ticket.is_demo == demo),
+            Ticket.created_at,
+            window,
+        )
+    ).one()
+
+    intents = db.execute(
+        _in(
+            select(Message.intent, total)
+            .join(Message.conversation)
+            .where(
+                Conversation.is_demo == demo,
+                Message.sender == MessageSender.CUSTOMER,
+                Message.intent.is_not(None),
+            )
+            .group_by(Message.intent)
+            .order_by(total.desc(), Message.intent)
+            .limit(10),
+            Message.created_at,
+            window,
+        )
+    )
+
+    # Customers with an open ticket at risk now, whenever it was opened.
+    still_open = Ticket.status != TicketStatus.RESOLVED
+    risky = total.filter(still_open, AT_RISK)
+    negative = total.filter(Ticket.sentiment == Sentiment.NEGATIVE)
+    urgent = total.filter(still_open, Ticket.priority == TicketPriority.URGENT)
+    escalated = total.filter(Ticket.status == TicketStatus.ESCALATED)
+    customers = db.execute(
+        select(
+            Customer.id,
+            Customer.name,
+            Customer.company,
+            total.filter(still_open).label("open_tickets"),
+            negative.label("negative_tickets"),
+            urgent.label("urgent_open"),
+            escalated.label("escalated_open"),
+        )
+        .join(Ticket, Ticket.customer_id == Customer.id)
+        .where(Customer.is_demo == demo)
+        .group_by(Customer.id)
+        .having(risky > 0)
+        .order_by(escalated.desc(), urgent.desc(), negative.desc(), Customer.name)
+        .limit(RISK_CUSTOMERS)
+    ).mappings()
+
+    return SentimentReport(
+        dataset=dataset.value,
+        period=Period(start=window.start, end=window.end, bucket=window.bucket),
+        assessed=assessed,
+        not_assessed=opened - assessed,
+        points=[
+            SentimentPoint(start=day, **named(by_time.get(day, (0, 0, 0))))
+            for day in _bucket_starts(window)
+        ],
+        categories=[
+            CategorySentiment(category=c.value, **named(by_category.get(c.value, (0, 0, 0))))
+            for c in TicketCategory
+        ],
+        intents=[CategoryCount(category=intent, count=n) for intent, n in intents],
+        risk_customers=[RiskCustomer(**row) for row in customers],
     )

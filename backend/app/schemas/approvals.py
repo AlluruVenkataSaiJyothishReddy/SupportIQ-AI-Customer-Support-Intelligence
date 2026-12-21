@@ -53,6 +53,15 @@ class ApprovalOut(BaseModel):
     decision_note: str | None
     operation: OperationOut | None
 
+    ticket_reference: str
+    ticket_subject: str
+    customer_name: str
+    is_demo: bool  # whether the ticket is invented; `mode` says the same about the operation
+    requested_by_name: str
+    reviewer_name: str | None
+    # Why the signed-in user may not decide this, or None if they may.
+    cannot_decide: str | None = None
+
 
 class AuditOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -60,6 +69,7 @@ class AuditOut(BaseModel):
     id: int
     occurred_at: datetime
     actor_id: uuid.UUID | None
+    actor_name: str | None = None
     event: str
     outcome: str
     target_type: str | None

@@ -4,10 +4,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.errors import AuthenticationError
+from app.core.errors import AuthenticationError, PermissionDenied
 from app.core.security import (
     create_access_token,
     decode_access_token,
+    hash_password,
     utcnow,
     verify_password,
 )
@@ -15,6 +16,13 @@ from app.models import User
 from app.services import audit
 
 _LOGIN_FAILED = "Incorrect email or password"
+
+
+def _count_failure(user: User, settings: Settings) -> None:
+    user.failed_logins += 1
+    if user.failed_logins >= settings.max_failed_logins:
+        user.locked_until = utcnow() + timedelta(minutes=settings.lockout_minutes)
+        user.failed_logins = 0
 
 
 def login(db: Session, email: str, password: str, settings: Settings) -> str:
@@ -32,10 +40,7 @@ def login(db: Session, email: str, password: str, settings: Settings) -> str:
         reason = "locked"
     elif not password_ok:
         reason = "bad_password"
-        user.failed_logins += 1
-        if user.failed_logins >= settings.max_failed_logins:
-            user.locked_until = now + timedelta(minutes=settings.lockout_minutes)
-            user.failed_logins = 0
+        _count_failure(user, settings)
     else:
         user.failed_logins = 0
         user.locked_until = None
@@ -71,3 +76,30 @@ def logout(db: Session, user: User) -> None:
     user.token_version = User.token_version + 1
     audit.record(db, "auth.logout", "success", actor_id=user.id)
     db.commit()
+
+
+def change_password(db: Session, user: User, current: str, new: str, settings: Settings) -> str:
+    """Set a new password, end every other session, and return a token for this one."""
+    user = db.scalar(
+        select(User)
+        .where(User.id == user.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    # Guesses count towards the sign-in lock, so an open session cannot be used to try passwords.
+    locked = user.locked_until is not None and user.locked_until > utcnow()
+    if locked or not verify_password(current, user.password_hash):
+        if not locked:
+            _count_failure(user, settings)
+        reason = "locked" if locked else "bad_password"
+        audit.record(db, "auth.password_change", "denied", actor_id=user.id, reason=reason)
+        db.commit()
+        raise PermissionDenied(
+            "Too many attempts. Try again later." if locked else "Current password is incorrect"
+        )
+    user.password_hash = hash_password(new)
+    user.token_version += 1
+    user.failed_logins = 0
+    audit.record(db, "auth.password_change", "success", actor_id=user.id)
+    db.commit()
+    return create_access_token(user.id, user.token_version, settings)

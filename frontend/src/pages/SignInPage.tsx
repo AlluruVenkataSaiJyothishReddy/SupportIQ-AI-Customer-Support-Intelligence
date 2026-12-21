@@ -1,8 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useSession } from "../auth/session";
-
-const field =
-  "mt-1.5 block min-h-11 w-full rounded-lg border border-line bg-page px-3 text-ink focus:border-accent-soft";
+import { fieldStyle } from "../components/ui";
 
 export function SignInPage() {
   const { signIn } = useSession();
@@ -30,11 +28,11 @@ export function SignInPage() {
         <p className="mt-1 text-ink-2 text-sm">AI customer support intelligence</p>
         <label className="mt-6 block text-sm">
           Email
-          <input name="email" type="email" autoComplete="username" required className={field} />
+          <input name="email" type="email" autoComplete="username" required className={fieldStyle} />
         </label>
         <label className="mt-4 block text-sm">
           Password
-          <input name="password" type="password" autoComplete="current-password" required className={field} />
+          <input name="password" type="password" autoComplete="current-password" required className={fieldStyle} />
         </label>
         {error && (
           <p role="alert" className="mt-4 text-critical text-sm">

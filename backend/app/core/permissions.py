@@ -23,6 +23,9 @@ class Permission(StrEnum):
     TICKETS_READ = "tickets.read"
     ANALYTICS_READ = "analytics.read"
     ANALYTICS_AGENTS = "analytics.agents"  # results of named people
+    TICKETS_WRITE = "tickets.write"
+    TICKETS_ASSIGN = "tickets.assign"  # give a ticket to someone else
+    REPORTS_READ = "reports.read"
 
 
 class RoleName(StrEnum):
@@ -35,6 +38,7 @@ class RoleName(StrEnum):
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     RoleName.ADMIN: frozenset(
         {
+            Permission.REPORTS_READ,
             Permission.TICKETS_READ,
             Permission.ANALYTICS_READ,
             Permission.ANALYTICS_AGENTS,
@@ -46,6 +50,9 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     ),
     RoleName.MANAGER: frozenset(
         {
+            Permission.TICKETS_WRITE,
+            Permission.TICKETS_ASSIGN,
+            Permission.REPORTS_READ,
             Permission.TICKETS_READ,
             Permission.ANALYTICS_READ,
             Permission.ANALYTICS_AGENTS,
@@ -74,6 +81,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     ),
     RoleName.AGENT: frozenset(
         {
+            Permission.TICKETS_WRITE,
             Permission.TICKETS_READ,
             Permission.ANALYTICS_READ,
             Permission.APPROVALS_REQUEST,

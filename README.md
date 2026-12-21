@@ -3,9 +3,13 @@
 A customer support platform in which AI may propose sensitive actions, such as refunds, but only
 an authorised person can approve them.
 
-**Status: in development.** Sign-in, the approval workflow, prompt-injection checks and
-the Overview dashboard work today. The other seven pages, the AI engine, the knowledge base and
-reports do not yet; their pages say so. Business operations are **simulated** by default, or run against a bundled test system. No real money ever moves.
+**Status: in development.** These work today: tickets and approvals, past conversations, sentiment
+and agent figures, reports with CSV export, user accounts, settings, the audit log and
+prompt-injection checks. The AI engine is not built, so there is no chatbot, voice input, knowledge
+base, automatic classification or suggested replies yet; the app says so where they will go.
+
+Business operations are **simulated** by default, or run against a bundled test system. No real
+money ever moves. Replies are saved but not sent, because there is no email or chat connection.
 
 ## Run it locally
 
@@ -60,16 +64,20 @@ Backend tests start their own temporary PostgreSQL.
 
 ## Roles
 
-| Role | Request actions | Decide cancellations | Decide refunds | Read audit log |
+| | Agent | Reviewer | Manager | Admin |
 |---|---|---|---|---|
-| Agent | Yes | No | No | No |
-| Reviewer | No | Yes | Up to `REVIEWER_REFUND_LIMIT` | No |
-| Manager | Yes | Yes | Any amount | Yes |
-| Admin | No | No | No | Yes |
+| Work on tickets | Yes | No | Yes | No |
+| Assign tickets to others | No | No | Yes | No |
+| Request refunds and cancellations | Yes | No | Yes | No |
+| Decide cancellations | No | Yes | Yes | No |
+| Decide refunds | No | Up to `REVIEWER_REFUND_LIMIT` | Any amount | No |
+| Reports, and results of named agents | No | No | Yes | Yes |
+| Audit log and system settings | No | No | Yes | Yes |
+| Manage accounts | No | No | No | Yes |
 
 Nobody can decide their own request.
 
-More detail: [approval security](docs/approval-security.md),
+More detail: [tickets](docs/tickets.md), [approval security](docs/approval-security.md),
 [AI security](docs/ai-security.md), [business operations](docs/business-operations.md), the
 [database](docs/database.md) and [dashboard figures](docs/analytics.md).
 

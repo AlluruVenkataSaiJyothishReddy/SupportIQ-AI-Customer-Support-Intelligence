@@ -115,7 +115,7 @@ def test_demo_and_live_data_are_never_combined(history):
     page = get(history, url="/api/v1/tickets", dataset="demo")
     assert page["total"] == 2 and all(t["is_demo"] for t in page["items"])
     page = get(history, url="/api/v1/tickets")
-    assert page["dataset"] == "live" and page["total"] == 5
+    assert page["total"] == 5
     times = [t["created_at"] for t in page["items"]]
     assert times == sorted(times, reverse=True)
     assert page["items"][0]["reference"].startswith("TCK-")

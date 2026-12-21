@@ -20,46 +20,26 @@ export interface Page {
 
 export const PAGES: Page[] = [
   { path: "/", title: "Overview", icon: LayoutDashboard },
-  {
-    path: "/tickets",
-    title: "Tickets & Cases",
-    icon: Ticket,
-    planned: "search, filters, ticket details, assignment, escalation and approvals",
-  },
-  {
-    path: "/chat",
-    title: "AI Chatbot & Voice",
-    icon: MessageSquareText,
-    planned: "a customer chatbot with cited answers, voice input and handover to an agent",
-  },
-  {
-    path: "/sentiment",
-    title: "Sentiment Analysis",
-    icon: Smile,
-    planned: "sentiment and intent trends, and customers at risk",
-  },
+  { path: "/tickets", title: "Tickets & Cases", icon: Ticket },
+  { path: "/chat", title: "AI Chatbot & Voice", icon: MessageSquareText },
+  { path: "/sentiment", title: "Sentiment Analysis", icon: Smile },
   {
     path: "/knowledge",
     title: "Knowledge Base",
     icon: BookOpen,
     planned: "document upload, processing and search",
   },
-  {
-    path: "/agents",
-    title: "Agent Performance",
-    icon: TrendingUp,
-    planned: "productivity, response times and satisfaction by agent",
-  },
-  {
-    path: "/reports",
-    title: "Reports",
-    icon: ChartNoAxesColumn,
-    planned: "ticket, satisfaction and AI reports with export",
-  },
-  {
-    path: "/settings",
-    title: "Settings",
-    icon: Settings,
-    planned: "your profile, roles, AI and integration settings, and audit logs",
-  },
+  { path: "/agents", title: "Agent Performance", icon: TrendingUp },
+  { path: "/reports", title: "Reports", icon: ChartNoAxesColumn },
+  { path: "/settings", title: "Settings", icon: Settings },
 ];
+
+/** Pages such as /tickets/123 belong to the menu item above them. */
+export function findPage(pathname: string): Page | undefined {
+  return PAGES.find((p) => p.path === pathname || (p.path !== "/" && pathname.startsWith(`${p.path}/`)));
+}
+
+/** Pages that show either live or demo data. A single ticket labels itself instead. */
+export function showsDataset(pathname: string): boolean {
+  return ["/", "/tickets", "/tickets/approvals", "/chat", "/sentiment", "/agents", "/reports"].includes(pathname);
+}

@@ -8,7 +8,17 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import approvals, audit, auth, dashboard, operations, security
+from app.api import (
+    admin,
+    approvals,
+    audit,
+    auth,
+    dashboard,
+    operations,
+    reports,
+    security,
+    tickets,
+)
 from app.core.config import Settings, get_settings
 from app.core.db import build_engine, build_session_factory
 from app.core.errors import AppError
@@ -80,6 +90,16 @@ def create_app(
             200 if ok else 503,
         )
 
-    for module in (auth, approvals, audit, dashboard, operations, security):
+    for module in (
+        auth,
+        tickets,
+        approvals,
+        operations,
+        dashboard,
+        reports,
+        security,
+        audit,
+        admin,
+    ):
         app.include_router(module.router)
     return app

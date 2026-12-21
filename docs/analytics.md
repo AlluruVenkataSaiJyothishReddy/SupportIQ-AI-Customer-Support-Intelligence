@@ -1,7 +1,8 @@
 # Dashboard figures
 
 Every figure is calculated from the database when the page loads. Demo and live data are never
-combined. A figure with nothing to measure shows "–", not zero.
+combined; the switch at the top of each page chooses which to show. Until you choose, you see live
+data if there is any, and otherwise demo data. A figure with nothing to measure shows "–", not zero.
 
 | Figure | How it is calculated |
 |---|---|
@@ -32,7 +33,29 @@ and limits are our own choice, not an industry standard.
 
 Escalation risk counts open tickets that are negative, urgent or already escalated.
 
+## Sentiment
+
+Shares of positive and negative tickets count only tickets that have been assessed. Tickets not yet
+assessed are counted separately, never as neutral. Assessing new tickets needs the AI engine, so for
+now only demo tickets have a sentiment.
+
+A customer is at risk when they have an open ticket that is negative, urgent or escalated. Up to ten
+are listed: first by escalated tickets, then urgent, then negative ones.
+
+## Reports
+
+| Report | One row for each |
+|---|---|
+| Tickets | Ticket opened in the period |
+| Satisfaction | Day, week or month in which tickets were resolved |
+| AI performance | Day, week or month, with what AI resolved |
+| Resolution | Category, for tickets opened in the period |
+
+The page shows the first 100 rows. The CSV file has up to 10,000, and says on every row whether it is
+demo or live data. Text that a spreadsheet would run as a formula gets a leading apostrophe. Each
+download is recorded in the audit log.
+
 ## Who sees what
 
 Everyone who signs in can see the dashboard. Only managers and admins see results of named agents;
-the server does not send the names to anyone else.
+the server does not send the names to anyone else. Reports are also limited to managers and admins.

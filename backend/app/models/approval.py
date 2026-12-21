@@ -84,6 +84,30 @@ class ApprovalRequest(IdMixin, CreatedAtMixin, Base):
     operation: Mapped["BusinessOperation | None"] = relationship(back_populates="approval")
 
     @property
+    def ticket_reference(self) -> str:
+        return self.ticket.reference
+
+    @property
+    def ticket_subject(self) -> str:
+        return self.ticket.subject
+
+    @property
+    def customer_name(self) -> str:
+        return self.ticket.customer.name
+
+    @property
+    def is_demo(self) -> bool:
+        return self.ticket.is_demo
+
+    @property
+    def requested_by_name(self) -> str:
+        return self.requested_by.full_name
+
+    @property
+    def reviewer_name(self) -> str | None:
+        return self.reviewer.full_name if self.reviewer else None
+
+    @property
     def proposed_by_ai(self) -> bool:
         return self.security_event_id is not None
 

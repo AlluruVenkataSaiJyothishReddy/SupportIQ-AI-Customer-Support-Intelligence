@@ -6,6 +6,7 @@ from app.api.deps import SESSION_COOKIE, AppSettings, CurrentUser, DbSession, ge
 from app.core.config import Settings
 from app.models import User
 from app.schemas.auth import LoginRequest, TokenResponse, UserOut
+from app.schemas.users import PasswordChange
 from app.services import auth
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -79,3 +80,16 @@ def renew_session(
 def end_session(response: Response, db: DbSession, user: CurrentUser) -> None:
     auth.logout(db, user)
     response.delete_cookie(SESSION_COOKIE, path="/api")
+
+
+@router.post("/password", status_code=204)
+def change_password(
+    body: PasswordChange,
+    response: Response,
+    db: DbSession,
+    user: CurrentUser,
+    settings: AppSettings,
+) -> None:
+    """Signs out every other session. This browser stays signed in through a new cookie."""
+    token = auth.change_password(db, user, body.current_password, body.new_password, settings)
+    _set_cookie(response, token, settings)

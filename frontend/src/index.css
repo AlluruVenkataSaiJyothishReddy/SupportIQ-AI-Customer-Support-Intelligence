@@ -24,6 +24,7 @@
   --color-rose: #e0475f;
   --color-amber: #c98500;
   --color-other: #64748b;
+  --color-neutral: #a9aec8; /* the midpoint between good (cyan) and bad (rose) sentiment */
 
   /* Status colours: always shown with a word or icon as well. */
   --color-good: #34d399;

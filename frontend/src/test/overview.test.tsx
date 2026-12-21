@@ -29,15 +29,14 @@ test("a slower reply is marked worse and a quicker one better", async () => {
 });
 
 test("demo data is clearly labelled, and live data is not", async () => {
-  serve({
-    "GET /analytics/overview": (url) => ({
-      body: { ...overview, dataset: url.searchParams.get("dataset") ?? "demo" },
-    }),
-  });
+  const fetch = serve({});
   open();
   expect(await screen.findByText(/is invented/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Live data" }));
   await waitFor(() => expect(screen.queryByText(/is invented/)).not.toBeInTheDocument());
+  await waitFor(() =>
+    expect(fetch.mock.calls.some(([url]) => url.includes("overview?range=6m&dataset=live"))).toBe(true),
+  );
 });
 
 test("choosing a period asks the server for it", async () => {
@@ -76,7 +75,7 @@ test("missing figures are shown as missing, never as zero", async () => {
         team: { ...overview.team, handled: 0 },
       },
     },
-    "GET /tickets": { body: { dataset: "live", total: 0, items: [] } },
+    "GET /tickets": { body: { total: 0, items: [] } },
   });
   open();
   const metrics = within(await card("Key metrics"));

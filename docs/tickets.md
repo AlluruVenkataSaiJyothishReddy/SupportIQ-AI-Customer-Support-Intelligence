@@ -1,0 +1,22 @@
+# Tickets
+
+New tickets are always live data. Demo tickets come only from `seed-demo`.
+
+| Action | Rule |
+|---|---|
+| Assign | Agents can take an unassigned ticket or release their own. Managers can assign anyone who works on tickets. |
+| Escalate | Needs a reason. A ticket can be escalated once until its status changes. |
+| Resolve | Refused while a refund or cancellation on the ticket is waiting for approval. |
+| Reopen | Clears the resolution and the customer's rating. The history keeps the earlier resolution. |
+| Reply | Saved on the ticket and **not sent**. If AI was handling the ticket, a person has now taken over. |
+
+Every change is added to the ticket's history with the name of the person who made it. If any part of
+a change is refused, none of it is saved.
+
+## Accounts
+
+- Admins add accounts, change roles and deactivate people. They cannot change their own account, so
+  nobody can lock everyone out or give themselves the power to approve refunds.
+- Deactivating someone ends their sessions at once. A role change also applies at once.
+- Changing your password signs you out everywhere else. Wrong guesses count towards the sign-in lock.
+- AI, integration and approval settings are read-only in the app. They are set in `backend/.env`.

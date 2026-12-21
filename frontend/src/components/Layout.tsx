@@ -1,14 +1,11 @@
-import { LogOut, Menu, X } from "lucide-react";
+import { FlaskConical, LogOut, Menu, X } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useSession } from "../auth/session";
+import { DatasetProvider, DatasetSwitch, useDataset } from "../dataset";
 import { words } from "../format";
-import { PAGES } from "../navigation";
-
-// A modal dialog keeps keyboard focus inside the menu and closes on Escape.
-function openModal(dialog: HTMLDialogElement | null) {
-  if (dialog && !dialog.open) dialog.showModal();
-}
+import { findPage, PAGES, showsDataset } from "../navigation";
+import { Loading, openModal } from "./ui";
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user, signOut } = useSession();
@@ -61,7 +58,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
 export function Layout() {
   const { pathname } = useLocation();
-  const page = PAGES.find((p) => p.path === pathname);
+  const page = findPage(pathname);
+  const dataPage = showsDataset(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
   const close = () => setMenuOpen(false);
   const title = page?.title ?? "Page not found";
@@ -71,6 +69,7 @@ export function Layout() {
   }, [title]);
 
   return (
+    <DatasetProvider>
     <div className="lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh lg:block">
         <Sidebar />
@@ -95,7 +94,7 @@ export function Layout() {
       </dialog>
       )}
       <main className="min-w-0 px-4 py-5 sm:px-7 sm:py-6">
-        <header className="mb-6 flex items-center gap-3">
+        <header className="mb-6 flex flex-wrap items-center gap-3">
           <button
             type="button"
             aria-label="Open menu"
@@ -110,17 +109,28 @@ export function Layout() {
               <p className="text-ink-2 text-sm">AI-powered customer operations suite</p>
             )}
           </div>
+          {dataPage && <DatasetSwitch className="ml-auto" />}
         </header>
-        <Suspense
-          fallback={
-            <p role="status" className="py-24 text-center text-ink-3 text-sm">
-              Loading…
-            </p>
-          }
-        >
+        <Suspense fallback={<Loading />}>
+          {dataPage && <DemoNotice />}
           <Outlet />
         </Suspense>
       </main>
     </div>
+    </DatasetProvider>
+  );
+}
+
+function DemoNotice() {
+  const { dataset } = useDataset();
+  if (dataset !== "demo") return null;
+  return (
+    <p className="mb-5 flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/8 px-4 py-3 text-sm">
+      <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+      <span>
+        <strong className="font-semibold">Demo data.</strong> Every customer, agent and number on
+        this page is invented. None of it measures real support or AI performance.
+      </span>
+    </p>
   );
 }

@@ -181,3 +181,4 @@ class TicketEvent(IdMixin, Base):
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
 
     ticket: Mapped[Ticket] = relationship(back_populates="events")
+    actor: Mapped[User | None] = relationship()

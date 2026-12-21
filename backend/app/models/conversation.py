@@ -17,6 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAtMixin, IdMixin, one_of
 from app.models.ticket import Channel, Customer, ResolvedBy, Sentiment, Ticket
+from app.models.user import User
 
 
 class MessageSender(StrEnum):
@@ -79,3 +80,4 @@ class Message(IdMixin, CreatedAtMixin, Base):
     security_event_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("security_events.id"))
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
+    author: Mapped[User | None] = relationship()

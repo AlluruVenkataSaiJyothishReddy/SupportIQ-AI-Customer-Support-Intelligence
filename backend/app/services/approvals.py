@@ -14,7 +14,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import OperationsMode, Settings
 from app.core.errors import (
@@ -218,6 +218,22 @@ _DENIAL_MESSAGES = {
 }
 
 
+def why_not_decide(
+    user: User, approval: ApprovalRequest, adapter: OperationsAdapter, settings: Settings
+) -> str | None:
+    """For display only: `decide` makes the real checks again."""
+    if approval.status != ApprovalStatus.PENDING:
+        return f"This request is {approval.status}"
+    if approval.mode != adapter.mode.value:
+        return f"This was requested in {approval.mode} mode, which is not active now"
+    try:
+        action = sensitive_action_adapter.validate_python(approval.arguments)
+    except ValidationError:
+        return "This request is not valid"
+    refusal = _authorise_reviewer(user, approval, action, settings)
+    return _DENIAL_MESSAGES[refusal] if refusal else None
+
+
 def decide(
     db: Session,
     reviewer: User,
@@ -392,10 +408,27 @@ def _execute(
 
 
 def list_requests(
-    db: Session, user: User, status: ApprovalStatus | None, limit: int, offset: int
+    db: Session,
+    user: User,
+    status: ApprovalStatus | None,
+    limit: int,
+    offset: int,
+    ticket_id: uuid.UUID | None = None,
+    is_demo: bool | None = None,
 ) -> list[ApprovalRequest]:
     _expire_overdue(db)
-    query = select(ApprovalRequest).order_by(ApprovalRequest.created_at.desc())
+    query = (
+        select(ApprovalRequest)
+        .options(
+            joinedload(ApprovalRequest.ticket).joinedload(Ticket.customer),
+            joinedload(ApprovalRequest.operation),
+        )
+        .order_by(ApprovalRequest.created_at.desc())
+    )
+    if ticket_id:
+        query = query.where(ApprovalRequest.ticket_id == ticket_id)
+    if is_demo is not None:
+        query = query.join(ApprovalRequest.ticket).where(Ticket.is_demo == is_demo)
     if Permission.APPROVALS_READ_ALL not in user.permissions:
         query = query.where(ApprovalRequest.requested_by_id == user.id)
     if status:

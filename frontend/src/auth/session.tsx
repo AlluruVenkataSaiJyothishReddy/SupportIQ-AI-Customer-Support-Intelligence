@@ -7,6 +7,7 @@ const RENEW_EVERY_MS = 10 * 60 * 1000;
 
 interface Session {
   user: User | null;
+  can: (permission: string) => boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -56,6 +57,8 @@ export function SessionProvider({
   };
   const session: Session = {
     user,
+    // For deciding what to show. The server checks every request itself.
+    can: (permission) => user?.permissions.includes(permission) ?? false,
     signIn: async (email, password) => {
       switchTo(await api<User>("/auth/session", { method: "POST", body: { email, password } }));
     },

@@ -43,3 +43,12 @@ export function bucketLabel(start: string, bucket: Bucket, long = false): string
   const day = format({ day: "numeric", month: "short", ...(long && { year: "numeric" }) });
   return long && bucket === "week" ? `Week of ${day}` : day;
 }
+
+export function dateTime(iso: string): string {
+  const time = new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `${shortDate(iso)}, ${time}`;
+}
+
+export function money(amount: string | number, currency = "USD"): string {
+  return Number(amount).toLocaleString("en-US", { style: "currency", currency });
+}
