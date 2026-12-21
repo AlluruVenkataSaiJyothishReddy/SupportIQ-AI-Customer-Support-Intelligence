@@ -40,14 +40,33 @@ Adapter = Annotated[OperationsAdapter, Depends(get_adapter)]
 Gate = Annotated[SecurityGate, Depends(get_gate)]
 
 
+SESSION_COOKIE = "supportiq_session"
+_CSRF_HEADER = "X-SupportIQ-Request"
+
+
+def get_token(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> str:
+    """The token from the Authorization header, or from the browser's session cookie."""
+    if credentials is not None:
+        return credentials.credentials
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise AuthenticationError("Sign in to continue")
+    # Browsers attach cookies to requests made by other sites. Those sites cannot add this
+    # header, so requiring it blocks forged changes. SameSite=Strict is the first defence.
+    if request.method not in ("GET", "HEAD", "OPTIONS") and _CSRF_HEADER not in request.headers:
+        raise PermissionDenied(f"The {_CSRF_HEADER} header is required")
+    return token
+
+
 def get_current_user(
     db: DbSession,
     settings: AppSettings,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    token: Annotated[str, Depends(get_token)],
 ) -> User:
-    if credentials is None:
-        raise AuthenticationError("Sign in to continue")
-    return authenticate(db, credentials.credentials, settings)
+    return authenticate(db, token, settings)
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

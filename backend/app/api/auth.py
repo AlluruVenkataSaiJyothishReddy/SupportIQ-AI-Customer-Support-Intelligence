@@ -1,6 +1,10 @@
-from fastapi import APIRouter
+from typing import Annotated
 
-from app.api.deps import AppSettings, CurrentUser, DbSession
+from fastapi import APIRouter, Depends, Response
+
+from app.api.deps import SESSION_COOKIE, AppSettings, CurrentUser, DbSession, get_token
+from app.core.config import Settings
+from app.models import User
 from app.schemas.auth import LoginRequest, TokenResponse, UserOut
 from app.services import auth
 
@@ -20,8 +24,7 @@ def logout(db: DbSession, user: CurrentUser) -> None:
     auth.logout(db, user)
 
 
-@router.get("/me")
-def me(user: CurrentUser) -> UserOut:
+def _describe(user: User) -> UserOut:
     return UserOut(
         id=user.id,
         email=user.email,
@@ -30,3 +33,49 @@ def me(user: CurrentUser) -> UserOut:
         permissions=sorted(user.permissions),
         is_demo=user.is_demo,
     )
+
+
+@router.get("/me")
+def me(user: CurrentUser) -> UserOut:
+    return _describe(user)
+
+
+# Browser sessions. The token goes into a cookie that page scripts cannot read, so a script
+# injection cannot steal it, and it never appears in the response body.
+
+
+def _set_cookie(response: Response, token: str, settings: Settings) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=settings.access_token_minutes * 60,
+        path="/api",
+        httponly=True,
+        samesite="strict",
+        secure=settings.cookie_secure,
+    )
+
+
+@router.post("/session")
+def start_session(
+    body: LoginRequest, response: Response, db: DbSession, settings: AppSettings
+) -> UserOut:
+    token = auth.login(db, body.email, body.password, settings)
+    _set_cookie(response, token, settings)
+    return _describe(auth.authenticate(db, token, settings))
+
+
+@router.post("/session/renew", status_code=204)
+def renew_session(
+    response: Response,
+    db: DbSession,
+    settings: AppSettings,
+    token: Annotated[str, Depends(get_token)],
+) -> None:
+    _set_cookie(response, auth.renew(db, token, settings), settings)
+
+
+@router.delete("/session", status_code=204)
+def end_session(response: Response, db: DbSession, user: CurrentUser) -> None:
+    auth.logout(db, user)
+    response.delete_cookie(SESSION_COOKIE, path="/api")

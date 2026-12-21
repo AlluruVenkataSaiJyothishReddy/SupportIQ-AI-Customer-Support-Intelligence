@@ -1,0 +1,51 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@theme {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+
+  --color-page: #0a0d1f;
+  --color-sidebar: #0e1230;
+  --color-card: #121735;
+  --color-raised: #1b2148;
+  --color-line: #262d57;
+
+  --color-ink: #f1f2ff;
+  --color-ink-2: #b4b9dc;
+  --color-ink-3: #8f96c0;
+
+  --color-accent: #7c3aed;
+  --color-accent-hover: #6d28d9;
+  --color-accent-soft: #c4b5fd;
+
+  /* Chart colours, checked for colour-blind separation and contrast on --color-card. */
+  --color-violet: #8b5cf6;
+  --color-cyan: #0891b2;
+  --color-rose: #e0475f;
+  --color-amber: #c98500;
+  --color-other: #64748b;
+
+  /* Status colours: always shown with a word or icon as well. */
+  --color-good: #34d399;
+  --color-warning: #fbbf24;
+  --color-critical: #fb7185;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent-soft;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

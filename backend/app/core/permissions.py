@@ -20,6 +20,9 @@ class Permission(StrEnum):
     SECURITY_SCAN = "security.scan"
     ORDERS_READ = "orders.read"
     OPERATIONS_RESOLVE = "operations.resolve"
+    TICKETS_READ = "tickets.read"
+    ANALYTICS_READ = "analytics.read"
+    ANALYTICS_AGENTS = "analytics.agents"  # results of named people
 
 
 class RoleName(StrEnum):
@@ -32,6 +35,9 @@ class RoleName(StrEnum):
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     RoleName.ADMIN: frozenset(
         {
+            Permission.TICKETS_READ,
+            Permission.ANALYTICS_READ,
+            Permission.ANALYTICS_AGENTS,
             Permission.APPROVALS_READ_ALL,
             Permission.AUDIT_READ,
             Permission.USERS_MANAGE,
@@ -40,6 +46,9 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     ),
     RoleName.MANAGER: frozenset(
         {
+            Permission.TICKETS_READ,
+            Permission.ANALYTICS_READ,
+            Permission.ANALYTICS_AGENTS,
             Permission.APPROVALS_REQUEST,
             Permission.APPROVALS_READ_OWN,
             Permission.APPROVALS_READ_ALL,
@@ -54,6 +63,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     ),
     RoleName.REVIEWER: frozenset(
         {
+            Permission.TICKETS_READ,
+            Permission.ANALYTICS_READ,
             Permission.APPROVALS_READ_OWN,
             Permission.APPROVALS_READ_ALL,
             Permission.DECIDE_CANCEL_ORDER,
@@ -63,6 +74,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     ),
     RoleName.AGENT: frozenset(
         {
+            Permission.TICKETS_READ,
+            Permission.ANALYTICS_READ,
             Permission.APPROVALS_REQUEST,
             Permission.APPROVALS_READ_OWN,
             Permission.SECURITY_SCAN,

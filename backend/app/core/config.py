@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     approval_signing_key: SecretStr = Field(min_length=32)
 
     access_token_minutes: int = Field(default=30, ge=1, le=720)
+    # A browser session is renewed while in use, but never lasts longer than this.
+    session_max_hours: int = Field(default=12, ge=1, le=72)
+    # Turn off only for local development over plain http.
+    cookie_secure: bool = True
     max_failed_logins: int = Field(default=5, ge=1)
     lockout_minutes: int = Field(default=15, ge=1)
 

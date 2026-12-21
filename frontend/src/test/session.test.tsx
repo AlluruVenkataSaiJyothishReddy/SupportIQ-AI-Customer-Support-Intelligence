@@ -1,0 +1,69 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { manager, open, serve } from "./server";
+
+const signedOut = { status: 401, body: { error: { code: "x", message: "Sign in to continue" } } };
+
+async function fillIn() {
+  await userEvent.type(await screen.findByLabelText("Email"), "manager@example.com");
+  await userEvent.type(screen.getByLabelText("Password"), "secret-password");
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+}
+
+test("signs in, and keeps nothing secret in browser storage", async () => {
+  const fetch = serve({
+    "GET /auth/me": signedOut,
+    "POST /auth/session": (_, body) => {
+      expect(body).toEqual({ email: "manager@example.com", password: "secret-password" });
+      return { body: manager };
+    },
+  });
+  open();
+  await fillIn();
+  expect(await screen.findByText("Morgan Manager")).toBeInTheDocument();
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+  for (const [, init] of fetch.mock.calls) {
+    expect(new Headers(init?.headers).get("X-SupportIQ-Request")).toBe("1");
+  }
+});
+
+test("shows why sign-in failed and lets you try again", async () => {
+  serve({
+    "GET /auth/me": signedOut,
+    "POST /auth/session": { status: 401, body: { error: { message: "Incorrect email or password" } } },
+  });
+  open();
+  await fillIn();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect email or password");
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+});
+
+test("signing out returns to the sign-in page", async () => {
+  serve({ "DELETE /auth/session": { status: 204 } });
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+  expect(await screen.findByRole("heading", { name: "Sign in to SupportIQ" })).toBeInTheDocument();
+});
+
+test("a failed sign-out says so instead of pretending", async () => {
+  serve({ "DELETE /auth/session": { status: 500, body: null } });
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("still signed in");
+  expect(screen.getByText("Morgan Manager")).toBeInTheDocument();
+});
+
+test("a session that expires mid-use goes back to sign-in", async () => {
+  serve({ "GET /analytics/overview": signedOut });
+  open();
+  expect(await screen.findByRole("heading", { name: "Sign in to SupportIQ" })).toBeInTheDocument();
+});
+
+test("an unreachable server is reported, not shown as signed out", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+  open();
+  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Cannot reach the server"), {
+    timeout: 3000,
+  });
+  expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+});

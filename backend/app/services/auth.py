@@ -50,11 +50,20 @@ def login(db: Session, email: str, password: str, settings: Settings) -> str:
 
 def authenticate(db: Session, token: str, settings: Settings) -> User:
     """Load the user behind a token. Roles and status come from the database on every request."""
-    user_id, version = decode_access_token(token, settings)
+    user_id, version, _ = decode_access_token(token, settings)
     user = db.get(User, user_id)
     if user is None or not user.is_active or user.token_version != version:
         raise AuthenticationError("Invalid or expired token")
     return user
+
+
+def renew(db: Session, token: str, settings: Settings) -> str:
+    """Swap a valid token for a fresh one, up to the maximum session length."""
+    user = authenticate(db, token, settings)
+    _, _, signed_in_at = decode_access_token(token, settings)
+    if utcnow() - signed_in_at > timedelta(hours=settings.session_max_hours):
+        raise AuthenticationError("Your session has ended. Sign in again.")
+    return create_access_token(user.id, user.token_version, settings, signed_in_at)
 
 
 def logout(db: Session, user: User) -> None:

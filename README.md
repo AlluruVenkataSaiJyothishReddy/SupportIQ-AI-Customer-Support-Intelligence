@@ -3,14 +3,14 @@
 A customer support platform in which AI may propose sensitive actions, such as refunds, but only
 an authorised person can approve them.
 
-**Status: in development.** The backend foundation, sign-in, approval workflow and
-prompt-injection checks exist today. The
-dashboard, AI engine, knowledge base and reports do not yet. Business operations
-are **simulated** by default, or run against a bundled test system. No real money ever moves.
+**Status: in development.** Sign-in, the approval workflow, prompt-injection checks and
+the Overview dashboard work today. The other seven pages, the AI engine, the knowledge base and
+reports do not yet; their pages say so. Business operations are **simulated** by default, or run against a bundled test system. No real money ever moves.
 
 ## Run it locally
 
-You need [uv](https://docs.astral.sh/uv/), which also installs Python 3.12. Docker is not needed.
+You need [uv](https://docs.astral.sh/uv/), which also installs Python 3.12, and
+[Node.js](https://nodejs.org) 22 or newer. Docker is not needed.
 
 ```bash
 cd backend
@@ -37,16 +37,26 @@ uv run uvicorn app.main:create_app --factory --reload
 
 An AI key is optional for now; see [AI security](docs/ai-security.md).
 
-Open <http://localhost:8000/docs> to try the API. To create a real account:
+In a third terminal, start the dashboard:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173> and sign in with a demo user. The API can also be tried on its own at
+<http://localhost:8000/docs>. To create a real account:
 `uv run python -m app.cli create-user --email you@example.com --name "Your Name" --role admin`
 
 ## Test it
 
 ```bash
-uv run pytest -n 4
+cd backend && uv run pytest -n 4
+cd frontend && npm run typecheck && npm run lint && npm test
 ```
 
-Tests start their own temporary PostgreSQL.
+Backend tests start their own temporary PostgreSQL.
 
 ## Roles
 
@@ -60,8 +70,8 @@ Tests start their own temporary PostgreSQL.
 Nobody can decide their own request.
 
 More detail: [approval security](docs/approval-security.md),
-[AI security](docs/ai-security.md), [business operations](docs/business-operations.md) and the
-[database](docs/database.md).
+[AI security](docs/ai-security.md), [business operations](docs/business-operations.md), the
+[database](docs/database.md) and [dashboard figures](docs/analytics.md).
 
 ## Licence
 

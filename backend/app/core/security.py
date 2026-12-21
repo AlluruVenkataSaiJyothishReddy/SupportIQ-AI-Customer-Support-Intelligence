@@ -39,12 +39,19 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     return matches and password_hash is not None
 
 
-def create_access_token(user_id: uuid.UUID, token_version: int, settings: Settings) -> str:
+def create_access_token(
+    user_id: uuid.UUID,
+    token_version: int,
+    settings: Settings,
+    signed_in_at: datetime | None = None,
+) -> str:
+    """`signed_in_at` carries the original sign-in time over when a session is renewed."""
     now = utcnow()
     claims = {
         "sub": str(user_id),
         "ver": token_version,
         "iat": now,
+        "auth_time": int((signed_in_at or now).timestamp()),
         "exp": now + timedelta(minutes=settings.access_token_minutes),
         "iss": ISSUER,
         "aud": AUDIENCE,
@@ -52,8 +59,8 @@ def create_access_token(user_id: uuid.UUID, token_version: int, settings: Settin
     return jwt.encode(claims, settings.jwt_secret.get_secret_value(), algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str, settings: Settings) -> tuple[uuid.UUID, int]:
-    """Return (user id, token version). Roles are never read from the token."""
+def decode_access_token(token: str, settings: Settings) -> tuple[uuid.UUID, int, datetime]:
+    """Return (user id, token version, sign-in time). Roles are never read from the token."""
     try:
         claims = jwt.decode(
             token,
@@ -61,10 +68,11 @@ def decode_access_token(token: str, settings: Settings) -> tuple[uuid.UUID, int]
             algorithms=[ALGORITHM],
             issuer=ISSUER,
             audience=AUDIENCE,
-            options={"require": ["sub", "ver", "exp", "iat", "iss", "aud"]},
+            options={"require": ["sub", "ver", "exp", "iat", "iss", "aud", "auth_time"]},
         )
-        return uuid.UUID(claims["sub"]), int(claims["ver"])
-    except (jwt.PyJWTError, ValueError, TypeError) as exc:
+        signed_in_at = datetime.fromtimestamp(claims["auth_time"], UTC)
+        return uuid.UUID(claims["sub"]), int(claims["ver"]), signed_in_at
+    except (jwt.PyJWTError, ValueError, TypeError, OverflowError) as exc:
         raise AuthenticationError("Invalid or expired token") from exc
 
 
