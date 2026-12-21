@@ -1,0 +1,81 @@
+name: supportiq
+
+x-backend: &backend
+  build: ./backend
+  image: supportiq-api
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: [/tmp]
+
+x-secrets: &secrets
+  JWT_SECRET: ${JWT_SECRET:?run docker/setup.sh first}
+  APPROVAL_SIGNING_KEY: ${APPROVAL_SIGNING_KEY:?run docker/setup.sh first}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: supportiq
+      POSTGRES_DB: supportiq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run docker/setup.sh first}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run docker/setup.sh first}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./docker/create-app-role.sh:/docker-entrypoint-initdb.d/create-app-role.sh:ro
+    healthcheck:
+      # Over TCP: while the database is being created, it answers only on its socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "supportiq"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *secrets
+      DATABASE_URL: postgresql+psycopg://supportiq:${POSTGRES_PASSWORD}@db:5432/supportiq
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    environment:
+      <<: *secrets
+      DATABASE_URL: postgresql+psycopg://supportiq_app:${APP_DB_PASSWORD}@db:5432/supportiq
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SIGN_UP_ENABLED: ${SIGN_UP_ENABLED:-true}
+      # Business operations are simulated. No real money can move.
+      OPERATIONS_MODE: demo
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    volumes:
+      - knowledge:/data
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    image: supportiq-web
+    ports:
+      - "${HTTP_PORT:-127.0.0.1:8080}:80"
+    environment:
+      SITE_ADDRESS: ":80"
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  db:
+  knowledge:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,10 @@
+# Everything is left out unless named here, so a secret can never end up in an image.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!alembic/
+!app/
+!demo_knowledge/
+!evaluation/
+**/__pycache__

@@ -3,10 +3,10 @@
 A customer support platform in which AI may propose sensitive actions, such as refunds, but only
 an authorised person can approve them.
 
-**Status: in development.** All eight pages work: overview, tickets and approvals, a chatbot with
-voice and cited answers, sentiment, a knowledge base, agent results, reports and settings. The
-chatbot and AI suggestions need an AI key. Automated tests use a scripted stand-in for the model;
-real Groq models were tried by hand on 2026-12-21, and answer quality has not been measured yet.
+All eight pages work: overview, tickets and approvals, a chatbot with voice and cited answers,
+sentiment, a knowledge base, agent results, reports and settings. The chatbot and AI suggestions need
+an AI key. Automated tests use a scripted stand-in for the model; real Groq models were tried by hand
+on 2026-12-21, and answer quality has not been measured yet.
 
 Business operations are **simulated** by default, or run against a bundled test system. No real
 money ever moves. Replies are saved but not sent, because there is no email or chat connection.
@@ -14,7 +14,8 @@ money ever moves. Replies are saved but not sent, because there is no email or c
 ## Run it locally
 
 You need [uv](https://docs.astral.sh/uv/), which also installs Python 3.12, and
-[Node.js](https://nodejs.org) 22 or newer. Docker is not needed.
+[Node.js](https://nodejs.org) 22 or newer. To use Docker instead, see
+[running with Docker](docs/deployment.md).
 
 ```bash
 cd backend
@@ -51,9 +52,20 @@ npm run dev
 ```
 
 Open <http://localhost:5173> and sign in with a demo user, or create an
-account and approve it as the demo admin under Settings, then Users and roles. The API can also be tried on its own at
-<http://localhost:8000/docs>. To create a real account:
+account and approve it as the demo admin under Settings, then Users and roles. The API can also be
+tried on its own at <http://localhost:8000/docs>. To create a real account:
 `uv run python -m app.cli create-user --email you@example.com --name "Your Name" --role admin`
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    B[Browser: React] -->|/api| A[FastAPI]
+    A --> P[(PostgreSQL)]
+    A --> C[(ChromaDB: search vectors)]
+    A -->|masked text| G[Groq models]
+    A -->|after a person approves| O[Order system: simulated]
+```
 
 ## Test it
 
@@ -62,7 +74,8 @@ cd backend && uv run pytest -n 4
 cd frontend && npm run typecheck && npm run lint && npm test
 ```
 
-Backend tests start their own temporary PostgreSQL.
+Backend tests start their own temporary PostgreSQL. GitHub Actions is set up to run the same checks and
+build the containers on each push; it has not run yet.
 
 ## Roles
 
@@ -82,7 +95,7 @@ Backend tests start their own temporary PostgreSQL.
 Nobody can decide their own request.
 
 More detail: [AI engine](docs/ai-engine.md), [tickets](docs/tickets.md), [approval security](docs/approval-security.md),
-[AI security](docs/ai-security.md), [business operations](docs/business-operations.md), the
+[AI security](docs/ai-security.md), [deployment](docs/deployment.md), [business operations](docs/business-operations.md), the
 [database](docs/database.md) and [dashboard figures](docs/analytics.md).
 
 ## Licence

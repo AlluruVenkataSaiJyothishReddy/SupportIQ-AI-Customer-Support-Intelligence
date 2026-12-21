@@ -42,7 +42,7 @@ See [business operations](business-operations.md) for modes and settling unclear
 - An order can be refunded once. A second partial refund is refused.
 - Sign-in locks an account after 5 failures but does not limit attempts by IP address. Someone
   could use this to lock another person out for 15 minutes.
-- A database superuser can disable the audit trigger. Production should run the application under
-  a database account that does not own the tables.
+- Whoever owns the database can disable the audit trigger. With Docker Compose the app signs in as a
+  user that owns nothing and cannot do this. The local setup in the README uses the owner.
 - The signature detects edited arguments. It does not detect someone with database write access
   changing user roles.

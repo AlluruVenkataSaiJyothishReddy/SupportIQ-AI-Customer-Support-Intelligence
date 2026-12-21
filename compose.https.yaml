@@ -1,0 +1,12 @@
+# For a public server with a domain name:
+#   docker compose -f compose.yaml -f compose.https.yaml up -d --build
+services:
+  api:
+    environment:
+      COOKIE_SECURE: "true"
+  web:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${DOMAIN:?set DOMAIN in .env}
