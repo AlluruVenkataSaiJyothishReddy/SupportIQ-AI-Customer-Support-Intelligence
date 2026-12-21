@@ -7,10 +7,13 @@ they describe no real customer, agent or AI model. AI evaluations are never inve
 import random
 import secrets
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
+from app.ai.index import KnowledgeIndex
+from app.core.errors import Conflict
 from app.core.permissions import RoleName
 from app.core.security import utcnow
 from app.integrations.demo import DEMO_CUSTOMER_EMAIL
@@ -20,6 +23,7 @@ from app.models import (
     Channel,
     Conversation,
     Customer,
+    DocumentStatus,
     Message,
     MessageSender,
     ResolvedBy,
@@ -31,8 +35,11 @@ from app.models import (
     TicketStatus,
     User,
 )
+from app.security.gate import SecurityGate
+from app.services import knowledge
 from app.services.users import create_user
 
+ARTICLES = Path(__file__).parents[2] / "demo_knowledge"
 MONTHS = 6
 _SEED = 20_260
 _HISTORY_DOMAIN = "history.example.com"
@@ -162,6 +169,25 @@ def create_order_tickets(db: Session) -> list[Ticket]:
     db.add_all(tickets)
     db.commit()
     return tickets
+
+
+def create_articles(db: Session, index: KnowledgeIndex, gate: SecurityGate) -> list[str]:
+    """Add the invented help articles that are missing. Returns their titles."""
+    manager = db.scalars(select(User).where(User.email == "demo.manager@example.com")).one()
+    added = []
+    for path in sorted(ARTICLES.glob("*.md")):
+        data = path.read_bytes()
+        title = data.decode().partition("\n")[0].lstrip("# ")
+        try:
+            document = knowledge.add_document(db, manager, path.name, data, title, is_demo=True)
+        except Conflict:
+            continue
+        knowledge.process(db, index, gate, document.id, data)
+        db.refresh(document)
+        if document.status != DocumentStatus.READY:
+            raise ValueError(f"{path.name}: {document.status_reason}")
+        added.append(title)
+    return added
 
 
 def create_history(db: Session, now: datetime | None = None) -> int:

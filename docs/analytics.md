@@ -36,8 +36,8 @@ Escalation risk counts open tickets that are negative, urgent or already escalat
 ## Sentiment
 
 Shares of positive and negative tickets count only tickets that have been assessed. Tickets not yet
-assessed are counted separately, never as neutral. Assessing new tickets needs the AI engine, so for
-now only demo tickets have a sentiment.
+assessed are counted separately, never as neutral. AI assesses a ticket when its customer uses the
+chatbot, or when an agent asks for a category suggestion.
 
 A customer is at risk when they have an open ticket that is negative, urgent or escalated. Up to ten
 are listed: first by escalated tickets, then urgent, then negative ones.

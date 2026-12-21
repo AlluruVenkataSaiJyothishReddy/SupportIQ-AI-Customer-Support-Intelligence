@@ -23,13 +23,15 @@ async function send(path: string, { method = "GET", body, query = {} }: Options)
   }
   const search = params.size ? `?${params}` : "";
 
+  // The browser itself sets the content type of a form, because it includes a separator.
+  const form = body instanceof FormData;
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}${search}`, {
       method,
       // The server refuses cookie-authenticated changes without this header.
-      headers: { "Content-Type": "application/json", "X-SupportIQ-Request": "1" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { ...(!form && { "Content-Type": "application/json" }), "X-SupportIQ-Request": "1" },
+      body: form ? body : body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "Cannot reach the server. Check that it is running, then try again.");

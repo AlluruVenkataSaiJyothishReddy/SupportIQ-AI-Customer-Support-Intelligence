@@ -1,5 +1,6 @@
 import type { Message } from "../api/types";
 import { dateTime } from "../format";
+import { Sources } from "./Sources";
 import { Empty } from "./ui";
 
 export function Messages({ messages }: { messages: Message[] }) {
@@ -20,6 +21,7 @@ export function Messages({ messages }: { messages: Message[] }) {
           >
             {m.body}
           </p>
+          <Sources citations={m.citations} />
         </li>
       ))}
     </ol>

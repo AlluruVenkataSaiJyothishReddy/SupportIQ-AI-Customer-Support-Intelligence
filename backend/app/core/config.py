@@ -3,6 +3,7 @@
 from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import AliasChoices, Field, HttpUrl, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -51,6 +52,12 @@ class Settings(BaseSettings):
     llm_base_url: HttpUrl = HttpUrl("https://api.groq.com/openai/v1/")
     security_model: str = "openai/gpt-oss-safeguard-20b"
     security_timeout_seconds: float = Field(default=8.0, gt=0, le=60)
+    chat_model: str = "openai/gpt-oss-120b"
+    chat_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+    # Per person, because each request uses the AI provider's quota.
+    ai_requests_per_minute: int = Field(default=20, ge=1)
+    # Search vectors. They can be rebuilt from the database.
+    chroma_dir: Path = Path(".data/chroma")
 
     @field_validator("llm_api_key", "sandbox_api_key")
     @classmethod

@@ -1,6 +1,7 @@
 # Tickets
 
-New tickets are always live data. Demo tickets come only from `seed-demo`.
+Tickets added on the Tickets page are live data. Demo tickets come from `seed-demo`, and from chats
+started while demo data is shown.
 
 | Action | Rule |
 |---|---|

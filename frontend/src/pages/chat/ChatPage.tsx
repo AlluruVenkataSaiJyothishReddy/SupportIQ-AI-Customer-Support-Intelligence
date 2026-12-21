@@ -1,15 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bot, Search } from "lucide-react";
-import { type FormEvent, useEffect, useRef } from "react";
-import { Link } from "react-router";
-import { api } from "../api/client";
-import type { ConversationDetail, ConversationPage } from "../api/types";
-import { Messages } from "../components/Messages";
-import { PAGE_SIZE, Pager, usePage } from "../components/Pager";
-import { Badge, Card, Empty, Notice, Pending, Segmented, buttonStyle, fieldStyle } from "../components/ui";
-import { keepWithin, useDataset } from "../dataset";
-import { shortDate, words } from "../format";
-import { useAddress } from "../params";
+import { Plus, Search } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { NO_KEY, useAIReady } from "../../ai";
+import { api } from "../../api/client";
+import type { ConversationPage } from "../../api/types";
+import { useSession } from "../../auth/session";
+import { PAGE_SIZE, Pager, usePage } from "../../components/Pager";
+import { Card, Empty, Notice, Pending, Segmented, buttonStyle, fieldStyle, primaryStyle } from "../../components/ui";
+import { keepWithin, useDataset } from "../../dataset";
+import { shortDate } from "../../format";
+import { useAddress } from "../../params";
+import { ChatPanel } from "./ChatPanel";
+import { NewChat } from "./NewChat";
 
 const HANDLED = [
   { value: "", label: "All" },
@@ -23,7 +25,10 @@ export function ChatPage() {
   const page = usePage();
   const handledBy = HANDLED.find((h) => h.value === params.get("by"))?.value ?? "";
   const search = params.get("search") ?? "";
-  const selected = params.get("open");
+  const selected = params.get("ticket");
+  const { can } = useSession();
+  const ready = useAIReady();
+  const [starting, setStarting] = useState(false);
   const query = {
     dataset,
     handled_by: handledBy || undefined,
@@ -44,20 +49,25 @@ export function ChatPage() {
 
   return (
     <>
-      <div className="mb-5">
-        <Notice>
-          <p className="flex items-start gap-2.5">
-            <Bot aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-soft" />
-            <span>
-              <strong className="font-semibold">The chatbot and voice input are not built yet.</strong> They
-              come with the AI engine. Until then you can read past conversations here, and reply from
-              the ticket.
-            </span>
-          </p>
-        </Notice>
-      </div>
+      {ready === false && (
+        <div className="mb-5">
+          <Notice tone="warning">
+            <strong className="font-semibold">The chatbot is off.</strong> {NO_KEY} You can still read past
+            conversations.
+          </Notice>
+        </div>
+      )}
       <div className="grid gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <Card title="Conversations">
+        <Card
+          title="Conversations"
+          action={
+            can("ai.use") && (
+              <button type="button" disabled={!ready} onClick={() => setStarting(true)} className={primaryStyle}>
+                <Plus aria-hidden className="size-4" /> New chat
+              </button>
+            )
+          }
+        >
           <form onSubmit={submit} role="search" key={search} className="flex items-end gap-2">
             <label className="min-w-0 flex-1 text-ink-2 text-sm">
               Search
@@ -92,8 +102,9 @@ export function ChatPage() {
                     <li key={c.id}>
                       <button
                         type="button"
-                        aria-current={c.id === selected}
-                        onClick={() => set({ open: c.id })}
+                        disabled={!c.ticket_id}
+                        aria-current={c.ticket_id === selected}
+                        onClick={() => set({ ticket: c.ticket_id ?? undefined })}
                         className="w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-raised aria-[current=true]:bg-raised"
                       >
                         <span className="flex justify-between gap-2">
@@ -113,60 +124,14 @@ export function ChatPage() {
           )}
         </Card>
         {selected ? (
-          <Viewer key={selected} id={selected} />
+          <ChatPanel key={selected} ticketId={selected} />
         ) : (
           <Card title="Messages">
-            <Empty>Choose a conversation to read it.</Empty>
+            <Empty>Choose a conversation, or start a new chat.</Empty>
           </Card>
         )}
       </div>
+      {starting && <NewChat onClose={() => setStarting(false)} onCreated={(ticket) => set({ ticket, page: undefined })} />}
     </>
-  );
-}
-
-function Viewer({ id }: { id: string }) {
-  const conversation = useQuery({
-    queryKey: ["conversation", id],
-    queryFn: () => api<ConversationDetail>(`/conversations/${encodeURIComponent(id)}`),
-  });
-  const { data } = conversation;
-  const card = useRef<HTMLDivElement>(null);
-  const loaded = data !== undefined;
-  // On small screens the messages are below the list, out of sight.
-  useEffect(() => {
-    if (loaded) card.current?.scrollIntoView?.({ block: "nearest" });
-  }, [loaded]);
-  if (!data) {
-    return (
-      <Card title="Messages">
-        <Pending query={conversation} />
-      </Card>
-    );
-  }
-  return (
-    <div ref={card} className="min-w-0">
-    <Card
-      title={data.customer.name}
-      action={
-        <span className="flex items-center gap-2">
-          {data.is_demo && <Badge tone="warning">Demo</Badge>}
-          <Badge tone="info">{data.handled_by === "ai" ? "Handled by AI" : "Handled by an agent"}</Badge>
-        </span>
-      }
-    >
-      <p className="-mt-2 mb-5 text-ink-3 text-sm">
-        {words(data.channel)}
-        {data.ticket_id && (
-          <>
-            {" · "}
-            <Link to={`/tickets/${data.ticket_id}`} className="text-accent-soft underline underline-offset-2">
-              {data.ticket_reference}
-            </Link>
-          </>
-        )}
-      </p>
-      <Messages messages={data.messages} />
-    </Card>
-    </div>
   );
 }

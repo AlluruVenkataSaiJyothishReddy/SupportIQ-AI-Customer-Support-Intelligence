@@ -120,7 +120,7 @@ def assignable_users(db: Session, dataset: DataSet) -> list[User]:
     return [u for u in users if Permission.TICKETS_WRITE in u.permissions]
 
 
-def _locked(db: Session, ticket_id: uuid.UUID) -> Ticket:
+def lock(db: Session, ticket_id: uuid.UUID) -> Ticket:
     ticket = db.scalar(
         select(Ticket)
         .where(Ticket.id == ticket_id)
@@ -148,19 +148,21 @@ def _log(db: Session, ticket: Ticket, user: User, event: str, **detail: Any) -> 
 
 
 def create(db: Session, user: User, data: TicketCreate) -> Ticket:
-    """Record a real (non-demo) ticket."""
+    is_demo = data.dataset == "demo"
     email = data.customer_email.lower()
     customer = db.scalar(select(Customer).where(Customer.email == email))
     if customer is None:
-        customer = Customer(name=data.customer_name, email=email)
+        customer = Customer(name=data.customer_name, email=email, is_demo=is_demo)
         db.add(customer)
-    elif customer.is_demo:
-        raise Conflict("This email address belongs to a demo customer. Use a different one.")
+    elif customer.is_demo != is_demo:
+        kind = "demo" if customer.is_demo else "real"
+        raise Conflict(f"This email address belongs to a {kind} customer. Use a different one.")
     ticket = Ticket(
         id=uuid.uuid4(),
         customer=customer,
+        is_demo=is_demo,
         created_at=utcnow(),
-        **data.model_dump(exclude={"customer_name", "customer_email"}, mode="json"),
+        **data.model_dump(exclude={"customer_name", "customer_email", "dataset"}, mode="json"),
     )
     db.add(ticket)
     try:
@@ -173,7 +175,7 @@ def create(db: Session, user: User, data: TicketCreate) -> Ticket:
 
 
 def update(db: Session, user: User, ticket_id: uuid.UUID, changes: TicketUpdate) -> Ticket:
-    ticket = _locked(db, ticket_id)
+    ticket = lock(db, ticket_id)
     for name in ("category", "priority"):
         value = getattr(changes, name)
         if value is not None and value != getattr(ticket, name):
@@ -209,18 +211,22 @@ def _assign(db: Session, user: User, ticket: Ticket, assignee_id: uuid.UUID | No
     _log(db, ticket, user, "assigned", to=assignee.full_name if assignee else None)
 
 
+def refuse_if_awaiting_approval(db: Session, ticket: Ticket) -> None:
+    waiting = db.scalar(
+        select(ApprovalRequest.id).where(
+            ApprovalRequest.ticket_id == ticket.id,
+            ApprovalRequest.status == ApprovalStatus.PENDING,
+            ApprovalRequest.expires_at > utcnow(),
+        )
+    )
+    if waiting:
+        raise Conflict("A request on this ticket is still waiting for approval")
+
+
 def _set_status(db: Session, user: User, ticket: Ticket, status: TicketStatus) -> None:
     before = ticket.status
     if status is TicketStatus.RESOLVED:
-        waiting = db.scalar(
-            select(ApprovalRequest.id).where(
-                ApprovalRequest.ticket_id == ticket.id,
-                ApprovalRequest.status == ApprovalStatus.PENDING,
-                ApprovalRequest.expires_at > utcnow(),
-            )
-        )
-        if waiting:
-            raise Conflict("A request on this ticket is still waiting for approval")
+        refuse_if_awaiting_approval(db, ticket)
         ticket.resolved_at = utcnow()
         ticket.resolved_by = ResolvedBy.HUMAN.value
     elif before == TicketStatus.RESOLVED:
@@ -236,7 +242,7 @@ def _set_status(db: Session, user: User, ticket: Ticket, status: TicketStatus) -
 
 
 def escalate(db: Session, user: User, ticket_id: uuid.UUID, reason: str) -> Ticket:
-    ticket = _locked(db, ticket_id)
+    ticket = lock(db, ticket_id)
     if ticket.status == TicketStatus.RESOLVED:
         raise Conflict("Reopen the ticket before escalating it")
     if ticket.status == TicketStatus.ESCALATED:
@@ -249,7 +255,7 @@ def escalate(db: Session, user: User, ticket_id: uuid.UUID, reason: str) -> Tick
 
 def reply(db: Session, user: User, ticket_id: uuid.UUID, body: str) -> Ticket:
     """Record an agent's reply. Nothing is sent: there is no email or chat integration."""
-    ticket = _locked(db, ticket_id)
+    ticket = lock(db, ticket_id)
     if ticket.status == TicketStatus.RESOLVED:
         raise Conflict("Reopen the ticket before replying")
     now = utcnow()

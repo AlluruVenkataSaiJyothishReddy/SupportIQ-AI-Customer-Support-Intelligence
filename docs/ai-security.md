@@ -58,5 +58,6 @@ It sends three made-up messages to the provider and shows whether each result is
 - The rules cover English, with a few patterns for German, French and Spanish.
 - A message that quotes an attack, such as "I ignored all previous instructions…", may be blocked.
 - An attack could fool both the rules and the classifier. Layer 3 still applies.
-- There is no rate limit on scans yet, so a signed-in user could use up the API quota.
-- No AI agent is connected yet. The proposal path is tested but nothing calls it until Phase 8.
+- Each person can make 20 AI requests a minute (`AI_REQUESTS_PER_MINUTE`), counted in each process.
+- An `unknown` result still lets the chatbot answer questions from the knowledge base. It never lets
+  it ask for a refund or cancellation.

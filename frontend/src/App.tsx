@@ -5,8 +5,6 @@ import { ApiError } from "./api/client";
 import { SessionProvider, useSession } from "./auth/session";
 import { Layout } from "./components/Layout";
 import { ErrorState } from "./components/ui";
-import { PAGES } from "./navigation";
-import { ComingSoon } from "./pages/ComingSoon";
 import { SignInPage } from "./pages/SignInPage";
 
 // Each page is loaded when first opened, so signing in does not wait for the charts.
@@ -17,7 +15,8 @@ const OverviewPage = page(() => import("./pages/overview/OverviewPage"), "Overvi
 const TicketsPage = page(() => import("./pages/tickets/TicketsPage"), "TicketsPage");
 const ApprovalsPage = page(() => import("./pages/tickets/ApprovalsPage"), "ApprovalsPage");
 const TicketPage = page(() => import("./pages/tickets/TicketPage"), "TicketPage");
-const ChatPage = page(() => import("./pages/ChatPage"), "ChatPage");
+const ChatPage = page(() => import("./pages/chat/ChatPage"), "ChatPage");
+const KnowledgePage = page(() => import("./pages/KnowledgePage"), "KnowledgePage");
 const SentimentPage = page(() => import("./pages/SentimentPage"), "SentimentPage");
 const AgentsPage = page(() => import("./pages/AgentsPage"), "AgentsPage");
 const ReportsPage = page(() => import("./pages/ReportsPage"), "ReportsPage");
@@ -54,16 +53,11 @@ function Pages() {
         <Route path="/tickets/approvals" element={<ApprovalsPage />} />
         <Route path="/tickets/:id" element={<TicketPage />} />
         <Route path="/chat" element={<ChatPage />} />
+        <Route path="/knowledge" element={<KnowledgePage />} />
         <Route path="/sentiment" element={<SentimentPage />} />
         <Route path="/agents" element={<AgentsPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/settings/:tab?" element={<SettingsPage />} />
-        {PAGES.map(
-          (page) =>
-            page.planned && (
-              <Route key={page.path} path={page.path} element={<ComingSoon features={page.planned} />} />
-            ),
-        )}
         <Route
           path="*"
           element={

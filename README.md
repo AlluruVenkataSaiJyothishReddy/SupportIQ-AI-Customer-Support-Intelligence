@@ -3,10 +3,10 @@
 A customer support platform in which AI may propose sensitive actions, such as refunds, but only
 an authorised person can approve them.
 
-**Status: in development.** These work today: tickets and approvals, past conversations, sentiment
-and agent figures, reports with CSV export, user accounts, settings, the audit log and
-prompt-injection checks. The AI engine is not built, so there is no chatbot, voice input, knowledge
-base, automatic classification or suggested replies yet; the app says so where they will go.
+**Status: in development.** All eight pages work: overview, tickets and approvals, a chatbot with
+voice and cited answers, sentiment, a knowledge base, agent results, reports and settings. The
+chatbot and AI suggestions need an AI key. They are tested with a scripted stand-in for the model,
+and **have not been tested with a real one yet**.
 
 Business operations are **simulated** by default, or run against a bundled test system. No real
 money ever moves. Replies are saved but not sent, because there is no email or chat connection.
@@ -35,11 +35,12 @@ Edit `.env`: set `DATABASE_URL` to the line printed by the first terminal, and s
 
 ```bash
 uv run alembic upgrade head              # create the tables
-uv run python -m app.cli seed-demo       # demo users and tickets; passwords are shown once
+uv run python -m app.cli seed-demo       # demo users, tickets and help articles; shows passwords once
 uv run uvicorn app.main:create_app --factory --reload
 ```
 
-An AI key is optional for now; see [AI security](docs/ai-security.md).
+The chatbot and AI suggestions need a key from [Groq](https://console.groq.com): put it in `.env` as
+`LLM_API_KEY`. Everything else works without it. See [AI engine](docs/ai-engine.md).
 
 In a third terminal, start the dashboard:
 
@@ -68,6 +69,8 @@ Backend tests start their own temporary PostgreSQL.
 |---|---|---|---|---|
 | Work on tickets | Yes | No | Yes | No |
 | Assign tickets to others | No | No | Yes | No |
+| Use the chatbot and AI suggestions | Yes | No | Yes | No |
+| Add knowledge documents | No | No | Yes | Yes |
 | Request refunds and cancellations | Yes | No | Yes | No |
 | Decide cancellations | No | Yes | Yes | No |
 | Decide refunds | No | Up to `REVIEWER_REFUND_LIMIT` | Any amount | No |
@@ -77,7 +80,7 @@ Backend tests start their own temporary PostgreSQL.
 
 Nobody can decide their own request.
 
-More detail: [tickets](docs/tickets.md), [approval security](docs/approval-security.md),
+More detail: [AI engine](docs/ai-engine.md), [tickets](docs/tickets.md), [approval security](docs/approval-security.md),
 [AI security](docs/ai-security.md), [business operations](docs/business-operations.md), the
 [database](docs/database.md) and [dashboard figures](docs/analytics.md).
 

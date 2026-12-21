@@ -1,15 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FlaskConical } from "lucide-react";
+import { ArrowLeft, FlaskConical, Sparkles } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useParams } from "react-router";
+import { NO_KEY, useAIReady } from "../../ai";
 import { api } from "../../api/client";
-import type { Person, TicketDetail, TicketEvent } from "../../api/types";
+import type { Draft, Person, Suggestion, TicketDetail, TicketEvent } from "../../api/types";
 import { useSession } from "../../auth/session";
 import { useChange } from "../../change";
 import { Messages } from "../../components/Messages";
+import { Sources } from "../../components/Sources";
 import { PriorityBadge, SentimentBadge, StatusBadge } from "../../components/badges";
 import { Badge, Card, DialogForm, Pending, Select, buttonStyle, fieldStyle, primaryStyle } from "../../components/ui";
 import { dateTime, words } from "../../format";
+import { chatClosed } from "../chat/ChatPanel";
 import { OrderCard } from "./OrderCard";
 import { CATEGORIES, PRIORITIES, STATUSES } from "./options";
 
@@ -30,6 +33,7 @@ export function TicketPage() {
 }
 
 function Detail({ ticket }: { ticket: TicketDetail }) {
+  const { can } = useSession();
   return (
     <>
       <div className="mb-5">
@@ -59,6 +63,11 @@ function Detail({ ticket }: { ticket: TicketDetail }) {
           )}
           <Card title="Conversation">
             <Messages messages={ticket.messages} />
+            {can("ai.use") && !chatClosed(ticket) && (
+              <Link to={`/chat?ticket=${ticket.id}`} className="mt-4 text-accent-soft text-sm underline underline-offset-2">
+                Continue in the chatbot
+              </Link>
+            )}
             <Reply ticket={ticket} />
           </Card>
           <OrderCard ticket={ticket} />
@@ -88,6 +97,10 @@ function describe({ event, detail }: TicketEvent): string {
   const { from, to, reason } = detail;
   if (event === "assigned") return to ? `Assigned to ${to}` : "Assignment removed";
   if (event === "replied") return "Reply recorded";
+  if (event === "ai_drafted") return "Suggested a reply";
+  if (event === "ai_classified") {
+    return `Suggested ${words(detail.category ?? "").toLowerCase()}, ${detail.priority} priority: ${reason}`;
+  }
   if (event === "first_response") return "First reply";
   if (event === "escalated" && reason) return `Escalated: ${reason}`;
   if (event.endsWith("_changed") && from && to) {
@@ -101,6 +114,9 @@ function Reply({ ticket }: { ticket: TicketDetail }) {
   const reply = useChange((body: string) =>
     api(`/tickets/${ticket.id}/replies`, { method: "POST", body: { body } }),
   );
+  const ready = useAIReady();
+  const [text, setText] = useState("");
+  const suggest = useChange(() => api<Draft>(`/tickets/${ticket.id}/draft`, { method: "POST" }));
   if (!can("tickets.write")) return null;
   if (ticket.status === "resolved") {
     return <p className="mt-5 text-ink-3 text-sm">Reopen the ticket to add a reply.</p>;
@@ -108,16 +124,63 @@ function Reply({ ticket }: { ticket: TicketDetail }) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    reply.mutate(String(new FormData(form).get("body")), { onSuccess: () => form.reset() });
+    reply.mutate(text, {
+      onSuccess: () => {
+        setText("");
+        suggest.reset();
+      },
+    });
   }
 
   return (
     <form onSubmit={submit} className="mt-5 border-line border-t pt-4">
       <label className="block text-ink-2 text-sm">
         Add a reply
-        <textarea name="body" required minLength={2} maxLength={8000} rows={3} className={`${fieldStyle} py-2`} />
+        <textarea
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          required
+          minLength={2}
+          maxLength={8000}
+          rows={4}
+          className={`${fieldStyle} py-2`}
+        />
       </label>
+      {can("ai.use") && (
+        <div className="mt-3 text-sm">
+          <button
+            type="button"
+            disabled={!ready || suggest.isPending || text.trim() !== ""}
+            title={ready === false ? NO_KEY : text.trim() ? "Clear your reply first" : undefined}
+            onClick={() =>
+              suggest.mutate(undefined, {
+                // Never replace what someone typed while waiting.
+                onSuccess: (draft) => setText((typed) => typed || (draft.text ?? "")),
+              })
+            }
+            className={buttonStyle}
+          >
+            <Sparkles aria-hidden className="size-4" /> {suggest.isPending ? "Writing…" : "Suggest a reply"}
+          </button>
+          {ready === false && <p className="mt-2 text-ink-3 text-xs">{NO_KEY}</p>}
+          {suggest.error && (
+            <p role="alert" className="mt-2 text-critical">
+              {suggest.error.message}
+            </p>
+          )}
+          {suggest.data &&
+            (suggest.data.text === null ? (
+              <p role="status" className="mt-2 text-ink-2">
+                The knowledge base has no answer to this, so nothing was suggested.
+              </p>
+            ) : (
+              <div role="status" className="mt-2 text-ink-2">
+                Written by AI. Check it against its sources before saving.
+                <Sources citations={suggest.data.citations} />
+              </div>
+            ))}
+        </div>
+      )}
       {reply.error && (
         <p role="alert" className="mt-2 text-critical text-sm">
           {reply.error.message}
@@ -126,7 +189,6 @@ function Reply({ ticket }: { ticket: TicketDetail }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-md text-ink-3 text-xs">
           Saved here only. SupportIQ has no email or chat connection yet, so the customer does not receive it.
-          Suggested replies will come with the AI engine.
         </p>
         <button type="submit" disabled={reply.isPending} className={primaryStyle}>
           {reply.isPending ? "Saving…" : "Save reply"}
@@ -170,6 +232,7 @@ function Manage({ ticket }: { ticket: TicketDetail }) {
         />
         <Select label="Priority" value={ticket.priority} disabled={locked} onChange={change("priority")} options={PRIORITIES} />
         <Select label="Category" value={ticket.category} disabled={locked} onChange={change("category")} options={CATEGORIES} />
+        {canWrite && can("ai.use") && <Classify ticket={ticket} />}
         <Assignee ticket={ticket} disabled={locked} assign={(id) => update.mutate({ assignee_id: id })} />
         {update.error && (
           <p role="alert" className="text-critical text-sm">
@@ -208,6 +271,53 @@ function Manage({ ticket }: { ticket: TicketDetail }) {
         </DialogForm>
       )}
     </Card>
+  );
+}
+
+/** AI suggests a category and priority; a person decides whether to use them. */
+function Classify({ ticket }: { ticket: TicketDetail }) {
+  const ready = useAIReady();
+  const classify = useChange(() => api<Suggestion>(`/tickets/${ticket.id}/classification`, { method: "POST" }));
+  const apply = useChange(({ category, priority }: Suggestion) =>
+    api(`/tickets/${ticket.id}`, { method: "PATCH", body: { category, priority } }),
+  );
+  const { data } = classify;
+  const same = data?.category === ticket.category && data.priority === ticket.priority;
+  const error = classify.error ?? apply.error;
+  return (
+    <div className="text-sm">
+      <button
+        type="button"
+        disabled={!ready || classify.isPending}
+        title={ready === false ? NO_KEY : undefined}
+        onClick={() => classify.mutate(undefined)}
+        className={`${buttonStyle} w-full`}
+      >
+        <Sparkles aria-hidden className="size-4" />{" "}
+        {classify.isPending ? "Reading the ticket…" : "Suggest category and priority"}
+      </button>
+      {error && (
+        <p role="alert" className="mt-2 text-critical">
+          {error.message}
+        </p>
+      )}
+      {data && (
+        <div role="status" className="mt-3 rounded-xl border border-line bg-raised/50 p-3">
+          <p>
+            AI suggests <strong className="font-semibold">{words(data.category)}</strong>,{" "}
+            <strong className="font-semibold">{data.priority}</strong> priority.
+          </p>
+          <p className="mt-1 break-words text-ink-2">{data.reason}</p>
+          {same ? (
+            <p className="mt-2 text-ink-3 text-xs">The ticket already has these.</p>
+          ) : (
+            <button type="button" disabled={apply.isPending} onClick={() => apply.mutate(data)} className={`${buttonStyle} mt-3`}>
+              Use these
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

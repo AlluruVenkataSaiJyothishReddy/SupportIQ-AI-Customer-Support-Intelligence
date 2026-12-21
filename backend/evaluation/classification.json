@@ -1,0 +1,21 @@
+{
+  "about": "Written for SupportIQ. Each item is [ticket text, category, acceptable priorities].",
+  "items": [
+    ["My card was charged but the order page says payment failed.", "billing", ["high", "urgent", "medium"]],
+    ["Please send me the invoice for March again.", "billing", ["low", "medium"]],
+    ["Why did my yearly price go up without notice?", "billing", ["medium", "high"]],
+    ["The whole team gets error 500 on every page, we cannot work.", "technical", ["urgent"]],
+    ["The chart on the dashboard is cut off on my phone.", "technical", ["low", "medium"]],
+    ["Uploading a photo freezes the app each time.", "technical", ["medium", "high"]],
+    ["Search returns nothing since this morning.", "technical", ["medium", "high"]],
+    ["It would be great to have a dark theme.", "feature_request", ["low"]],
+    ["Can you add an integration with our calendar?", "feature_request", ["low", "medium"]],
+    ["Please let us sort the contact list by city.", "feature_request", ["low"]],
+    ["Someone I do not know signed in to my account last night!", "account", ["urgent", "high"]],
+    ["How do I change the email address on my profile?", "account", ["low", "medium"]],
+    ["I lost my phone and cannot get past the two-step sign-in.", "account", ["high", "urgent"]],
+    ["Please make Ana the new owner of our workspace.", "account", ["low", "medium"]],
+    ["Do you have a phone number I can give to my colleague?", "other", ["low"]],
+    ["Are you closed on public holidays?", "other", ["low"]]
+  ]
+}

@@ -55,10 +55,11 @@ def _message(message: Message, customer_name: str) -> MessageOut:
         author=author,
         body=message.body,
         sentiment=message.sentiment,
+        citations=message.citations or [],
     )
 
 
-def _detail(db: DbSession, ticket_id: uuid.UUID) -> TicketDetail:
+def ticket_detail(db: DbSession, ticket_id: uuid.UUID) -> TicketDetail:
     ticket: Ticket = tickets.get_ticket(db, ticket_id)
     system = {ActorKind.AI: "AI assistant", ActorKind.SYSTEM: "System"}
     return TicketDetail(
@@ -114,12 +115,12 @@ def list_tickets(
 
 @router.post("/tickets", status_code=201)
 def create_ticket(body: TicketCreate, db: DbSession, user: Writer) -> TicketDetail:
-    return _detail(db, tickets.create(db, user, body).id)
+    return ticket_detail(db, tickets.create(db, user, body).id)
 
 
 @router.get("/tickets/{ticket_id}", dependencies=READ)
 def get_ticket(ticket_id: uuid.UUID, db: DbSession) -> TicketDetail:
-    return _detail(db, ticket_id)
+    return ticket_detail(db, ticket_id)
 
 
 @router.patch("/tickets/{ticket_id}")
@@ -127,7 +128,7 @@ def update_ticket(
     ticket_id: uuid.UUID, body: TicketUpdate, db: DbSession, user: Writer
 ) -> TicketDetail:
     tickets.update(db, user, ticket_id, body)
-    return _detail(db, ticket_id)
+    return ticket_detail(db, ticket_id)
 
 
 @router.post("/tickets/{ticket_id}/escalate")
@@ -135,14 +136,14 @@ def escalate_ticket(
     ticket_id: uuid.UUID, body: Escalation, db: DbSession, user: Writer
 ) -> TicketDetail:
     tickets.escalate(db, user, ticket_id, body.reason)
-    return _detail(db, ticket_id)
+    return ticket_detail(db, ticket_id)
 
 
 @router.post("/tickets/{ticket_id}/replies")
 def reply_to_ticket(ticket_id: uuid.UUID, body: Reply, db: DbSession, user: Writer) -> TicketDetail:
     """Records the reply on the ticket. It is not sent to the customer."""
     tickets.reply(db, user, ticket_id, body.body)
-    return _detail(db, ticket_id)
+    return ticket_detail(db, ticket_id)
 
 
 @router.get("/assignable-users", dependencies=[Depends(require_any(Permission.TICKETS_ASSIGN))])

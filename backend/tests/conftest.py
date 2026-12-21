@@ -1,7 +1,9 @@
 """Tests run on real PostgreSQL: SQLite cannot exercise the row locks and partial indexes that
 prevent duplicate approvals. Each test gets its own database, cloned from a migrated template."""
 
+import re
 import uuid
+import zlib
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -13,6 +15,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import make_url
 
 from alembic import command
+from app.ai.index import KnowledgeIndex
 from app.core.config import Settings
 from app.core.permissions import RoleName
 from app.core.security import hash_password
@@ -109,6 +112,35 @@ class StubClassifier:
         return self.answer
 
 
+def embed(texts):
+    """A stand-in for the embedding model: texts that share words are similar."""
+    vectors = []
+    for text_ in texts:
+        vector = [0.0] * 256
+        for word in re.findall(r"[a-z]{4,}", text_.lower()):
+            vector[zlib.crc32(word[:5].encode()) % 256] += 1.0
+        vector[0] += 0.01  # never all zero
+        vectors.append(vector)
+    return vectors
+
+
+class StubModel:
+    """Stands in for the chat model. Set `replies[Schema]` to an answer or an exception."""
+
+    def __init__(self):
+        self.replies = {}
+        self.seen = []
+
+    def ask(self, instructions, untrusted, answer):
+        self.seen.append((answer.__name__, untrusted))
+        reply = self.replies[answer.__name__]
+        if callable(reply) and not isinstance(reply, Exception):
+            reply = reply(untrusted)
+        if isinstance(reply, Exception):
+            raise reply
+        return answer.model_validate(reply)
+
+
 @dataclass
 class World:
     client: TestClient
@@ -117,6 +149,8 @@ class World:
     sessions: object
     classifier: StubClassifier
     gate: SecurityGate
+    model: StubModel
+    index: KnowledgeIndex
     users: dict = field(default_factory=dict)
     tickets: list = field(default_factory=list)
     tokens: dict = field(default_factory=dict)
@@ -173,14 +207,16 @@ class World:
 
 
 @pytest.fixture
-def world(settings):
+def world(settings, tmp_path):
     adapter = RecordingAdapter()
     classifier = StubClassifier()
     gate = SecurityGate(classifier)
-    app = create_app(settings, adapter, gate)
+    model = StubModel()
+    index = KnowledgeIndex(tmp_path / "chroma", embed)
+    app = create_app(settings, adapter, gate, model, index)
     sessions = app.state.session_factory
     with TestClient(app) as client, sessions() as db:
-        w = World(client, adapter, settings, sessions, classifier, gate)
+        w = World(client, adapter, settings, sessions, classifier, gate, model, index)
         people = {r.value: r for r in RoleName} | {
             "agent2": RoleName.AGENT,
             "manager2": RoleName.MANAGER,

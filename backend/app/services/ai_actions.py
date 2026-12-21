@@ -1,7 +1,4 @@
-"""The only way for AI output to become a sensitive action: as a proposal a person must approve.
-
-No endpoint calls this yet; the AI agent in Phase 8 will.
-"""
+"""The only way for AI output to become a sensitive action: as a proposal a person must approve."""
 
 import uuid
 from typing import Any

@@ -216,29 +216,6 @@ test.each([
 
 // --- Other pages ---
 
-test("the chat page says the chatbot is not built, and shows past conversations", async () => {
-  const conversation = {
-    id: "v1",
-    created_at: "2026-12-20T10:00:00Z",
-    customer: ticket.customer,
-    channel: "chat",
-    handled_by: "ai",
-    ticket_id: "t1",
-    ticket_reference: "TCK-1001",
-    preview: "I paid twice",
-    is_demo: true,
-  };
-  serve({
-    "GET /conversations": { body: { total: 1, items: [conversation] } },
-    "GET /conversations/v1": { body: { ...conversation, messages: ticket.messages } },
-  });
-  open("/chat");
-  expect(await screen.findByText(/chatbot and voice input are not built yet/)).toBeInTheDocument();
-  await userEvent.click(await button(/Ava Hart/));
-  expect(await screen.findByText("Handled by AI")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "TCK-1001" })).toHaveAttribute("href", "/tickets/t1");
-});
-
 test("sentiment shares leave out tickets that were not assessed", async () => {
   serve({});
   open("/sentiment");

@@ -53,8 +53,8 @@ function Report({ report }: { report: SentimentReport }) {
       </section>
       {not_assessed > 0 && (
         <p className="text-ink-2 text-sm">
-          New tickets are not assessed yet, because that needs the AI engine. They are left out of the
-          percentages, not counted as neutral.
+          AI assesses a ticket when its customer uses the chatbot, or when an agent asks for a category
+          suggestion. The others are left out of the percentages, not counted as neutral.
         </p>
       )}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">

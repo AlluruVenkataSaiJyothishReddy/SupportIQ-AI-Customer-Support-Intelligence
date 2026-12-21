@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 
+from app.api.ai import limited
 from app.api.deps import DbSession, Gate, require_any
 from app.core.permissions import Permission
 from app.models import SecurityEvent, User
@@ -18,7 +19,7 @@ def scan(
     body: ScanRequest,
     db: DbSession,
     gate: Gate,
-    user: Annotated[User, Depends(require_any(Permission.SECURITY_SCAN))],
+    user: Annotated[User, Depends(limited(Permission.SECURITY_SCAN))],
 ) -> SecurityEvent:
     """Check text for prompt injection. Only `safe` would let AI propose a sensitive action."""
     return scan_and_record(db, gate, body.text, source="manual", actor_id=user.id)

@@ -10,6 +10,9 @@ export const manager: User = {
   full_name: "Morgan Manager",
   roles: ["manager"],
   permissions: [
+    "ai.use",
+    "knowledge.manage",
+    "knowledge.read",
     "analytics.read",
     "analytics.agents",
     "approvals.read_all",
@@ -31,7 +34,7 @@ export const agent: User = {
   id: "u2",
   full_name: "Alex Agent",
   roles: ["agent"],
-  permissions: ["analytics.read", "approvals.read_own", "approvals.request", "orders.read", "tickets.read", "tickets.write"],
+  permissions: ["ai.use", "knowledge.read", "analytics.read", "approvals.read_own", "approvals.request", "orders.read", "tickets.read", "tickets.write"],
 };
 
 export const row = { handled: 10, resolved: 9, resolution_rate: 90, first_reply_minutes: 56, satisfaction: 80 };
@@ -88,7 +91,7 @@ export const ticket: TicketDetail = {
   csat_score: null,
   events: [{ occurred_at: "2026-12-20T10:00:00Z", actor: "System", event: "created", detail: {} }],
   messages: [
-    { id: "m1", created_at: "2026-12-20T10:00:00Z", sender: "customer", author: "Ava Hart", body: "I paid twice", sentiment: null },
+    { id: "m1", created_at: "2026-12-20T10:00:00Z", sender: "customer", author: "Ava Hart", body: "I paid twice", sentiment: null, citations: [] },
   ],
 };
 
@@ -133,6 +136,8 @@ export function serve(routes: Record<string, Reply | ((url: URL, body: unknown) 
   const all: typeof routes = {
     "GET /auth/me": { body: manager },
     "GET /analytics/overview": { body: overview },
+    "GET /ai/status": { body: { ready: true } },
+    "GET /knowledge/documents": { body: [] },
     "GET /datasets": { body: { default: "demo" } },
     "GET /tickets": { body: { total: 1, items: [ticket] } },
     "GET /tickets/t1": { body: ticket },
@@ -168,7 +173,7 @@ export function serve(routes: Record<string, Reply | ((url: URL, body: unknown) 
     const route = all[`${init.method} ${url.pathname.replace("/api/v1", "")}`];
     if (!route) throw new Error(`Unexpected request: ${init.method} ${input}`);
     const reply =
-      typeof route === "function" ? route(url, init.body && JSON.parse(String(init.body))) : route;
+      typeof route === "function" ? route(url, init.body instanceof FormData ? init.body : init.body && JSON.parse(String(init.body))) : route;
     const status = reply.status ?? 200;
     return new Response(status === 204 ? null : JSON.stringify(reply.body), { status, headers: reply.headers });
   });

@@ -45,7 +45,9 @@ def system_status(settings: AppSettings, adapter: Adapter, gate: Gate) -> System
     return SystemStatus(
         operations_mode=adapter.mode.value,
         ai_configured=gate.classifier_configured,
+        chat_model=settings.chat_model,
         security_model=settings.security_model,
+        ai_requests_per_minute=settings.ai_requests_per_minute,
         security_timeout_seconds=settings.security_timeout_seconds,
         reviewer_refund_limit=str(settings.reviewer_refund_limit),
         max_refund_amount=str(settings.max_refund_amount),

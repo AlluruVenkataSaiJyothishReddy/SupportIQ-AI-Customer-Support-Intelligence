@@ -113,6 +113,13 @@ def test_a_demo_customer_cannot_get_a_live_ticket(world):
         db.add(Customer(name="Invented", email="zoe@example.com", is_demo=True))
         db.commit()
     call(world, "POST", expect=409, json=NEW)
+    made = call(world, "POST", expect=201, json=NEW | {"dataset": "demo"})
+    assert made["is_demo"] is True
+
+
+def test_a_real_customer_cannot_get_a_demo_ticket(world):
+    call(world, "POST", expect=201, json=NEW)
+    call(world, "POST", expect=409, json=NEW | {"dataset": "demo"})
 
 
 # --- Permissions ---------------------------------------------------------------------------

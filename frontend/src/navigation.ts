@@ -14,8 +14,6 @@ export interface Page {
   path: string;
   title: string;
   icon: LucideIcon;
-  /** Set while the page is not built. */
-  planned?: string;
 }
 
 export const PAGES: Page[] = [
@@ -23,12 +21,7 @@ export const PAGES: Page[] = [
   { path: "/tickets", title: "Tickets & Cases", icon: Ticket },
   { path: "/chat", title: "AI Chatbot & Voice", icon: MessageSquareText },
   { path: "/sentiment", title: "Sentiment Analysis", icon: Smile },
-  {
-    path: "/knowledge",
-    title: "Knowledge Base",
-    icon: BookOpen,
-    planned: "document upload, processing and search",
-  },
+  { path: "/knowledge", title: "Knowledge Base", icon: BookOpen },
   { path: "/agents", title: "Agent Performance", icon: TrendingUp },
   { path: "/reports", title: "Reports", icon: ChartNoAxesColumn },
   { path: "/settings", title: "Settings", icon: Settings },
@@ -41,5 +34,5 @@ export function findPage(pathname: string): Page | undefined {
 
 /** Pages that show either live or demo data. A single ticket labels itself instead. */
 export function showsDataset(pathname: string): boolean {
-  return ["/", "/tickets", "/tickets/approvals", "/chat", "/sentiment", "/agents", "/reports"].includes(pathname);
+  return ["/", "/tickets", "/tickets/approvals", "/chat", "/sentiment", "/knowledge", "/agents", "/reports"].includes(pathname);
 }

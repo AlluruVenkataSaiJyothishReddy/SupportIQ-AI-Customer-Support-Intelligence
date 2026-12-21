@@ -95,6 +95,59 @@ export interface TicketPage {
   items: Ticket[];
 }
 
+export interface Citation {
+  number: number;
+  title: string;
+  heading: string | null;
+  page: number | null;
+  excerpt: string;
+}
+
+export interface SearchResult extends Citation {
+  similarity: number;
+}
+
+export interface Passage {
+  position: number;
+  heading: string | null;
+  page: number | null;
+  content: string;
+}
+
+export interface KnowledgeDocument {
+  id: string;
+  title: string;
+  filename: string;
+  size_bytes: number;
+  status: string;
+  status_reason: string | null;
+  security_state: string;
+  created_at: string;
+  passages: number;
+}
+
+export interface Suggestion {
+  category: string;
+  priority: string;
+  sentiment: string;
+  reason: string;
+}
+
+export interface Draft {
+  text: string | null;
+  citations: Citation[];
+}
+
+export interface Evaluation {
+  kind: string;
+  status: string;
+  status_reason: string | null;
+  model: string;
+  sample_count: number;
+  scores: Record<string, number> | null;
+  created_at: string;
+}
+
 export interface Message {
   id: string;
   created_at: string;
@@ -102,6 +155,7 @@ export interface Message {
   author: string;
   body: string;
   sentiment: string | null;
+  citations: Citation[];
 }
 
 export interface TicketEvent {
@@ -232,7 +286,9 @@ export interface ManagedUser {
 export interface SystemStatus {
   operations_mode: string;
   ai_configured: boolean;
+  chat_model: string;
   security_model: string;
+  ai_requests_per_minute: number;
   security_timeout_seconds: number;
   reviewer_refund_limit: string;
   max_refund_amount: string;

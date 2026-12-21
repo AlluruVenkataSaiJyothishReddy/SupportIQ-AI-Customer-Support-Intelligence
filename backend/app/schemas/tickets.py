@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, 
 
 from app.models import Channel, TicketCategory, TicketPriority, TicketStatus
 from app.schemas.actions import OrderReference
+from app.schemas.ai import Citation
 from app.schemas.text import StorableText
 
 ShortText = Annotated[
@@ -65,6 +66,7 @@ class MessageOut(BaseModel):
     author: str
     body: str
     sentiment: str | None
+    citations: list[Citation] = []
 
 
 class TicketDetail(TicketSummary):
@@ -93,6 +95,8 @@ class TicketCreate(_Input):
     category: TicketCategory = TicketCategory.OTHER
     priority: TicketPriority = TicketPriority.MEDIUM
     order_reference: OrderReference | None = None
+    # "demo" is for trying the app with invented customers and orders.
+    dataset: Literal["live", "demo"] = "live"
 
 
 class TicketUpdate(_Input):

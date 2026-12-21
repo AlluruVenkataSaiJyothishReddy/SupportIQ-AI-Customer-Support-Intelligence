@@ -23,14 +23,23 @@ class KnowledgeDocument(IdMixin, CreatedAtMixin, Base):
             "status NOT IN ('failed', 'blocked') OR status_reason IS NOT NULL",
             name="problem_has_reason",
         ),
+        CheckConstraint(
+            "security_state IN ('safe', 'blocked', 'unknown')", name="security_state_valid"
+        ),
+        CheckConstraint(
+            "NOT (status = 'ready' AND security_state = 'blocked')", name="ready_is_not_blocked"
+        ),
+        # The same file is not indexed twice.
+        UniqueConstraint("sha256", "is_demo"),
     )
 
     title: Mapped[str] = mapped_column(String(300))
     filename: Mapped[str] = mapped_column(String(255))
     content_type: Mapped[str] = mapped_column(String(100))
     size_bytes: Mapped[int] = mapped_column(Integer)
-    # Unique, so the same file is not indexed twice.
-    sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    sha256: Mapped[str] = mapped_column(String(64))
+    is_demo: Mapped[bool] = mapped_column(default=False)
+    security_state: Mapped[str] = mapped_column(String(20), default="unknown")
     status: Mapped[str] = mapped_column(
         String(20), default=DocumentStatus.PROCESSING.value, index=True
     )

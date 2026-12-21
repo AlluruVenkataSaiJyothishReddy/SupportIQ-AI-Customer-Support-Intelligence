@@ -8,12 +8,16 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.ai.index import KnowledgeIndex
+from app.ai.llm import ChatModel, build_model
 from app.api import (
     admin,
+    ai,
     approvals,
     audit,
     auth,
     dashboard,
+    knowledge,
     operations,
     reports,
     security,
@@ -22,10 +26,13 @@ from app.api import (
 from app.core.config import Settings, get_settings
 from app.core.db import build_engine, build_session_factory
 from app.core.errors import AppError
+from app.core.ratelimit import RateLimiter
 from app.integrations.base import OperationsAdapter
 from app.integrations.registry import build_adapter
 from app.security.gate import SecurityGate, build_gate
+from app.services.assistant import AI
 from app.services.audit import request_id_var
+from app.services.knowledge import fail_interrupted
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +41,8 @@ def create_app(
     settings: Settings | None = None,
     adapter: OperationsAdapter | None = None,
     gate: SecurityGate | None = None,
+    model: ChatModel | None = None,
+    index: KnowledgeIndex | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     adapter = adapter or build_adapter(settings)
@@ -41,6 +50,11 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        try:
+            with app.state.session_factory() as db:
+                fail_interrupted(db)
+        except SQLAlchemyError:  # /health reports a missing database
+            logger.exception("Could not check for interrupted uploads")
         yield
         engine.dispose()
 
@@ -48,6 +62,10 @@ def create_app(
     app.state.settings = settings
     app.state.adapter = adapter
     app.state.gate = gate = gate or build_gate(settings)
+    app.state.ai = AI(
+        model or build_model(settings), index or KnowledgeIndex(settings.chroma_dir), gate
+    )
+    app.state.ai_limiter = RateLimiter(settings.ai_requests_per_minute)
     app.state.session_factory = build_session_factory(engine)
 
     @app.middleware("http")
@@ -93,6 +111,8 @@ def create_app(
     for module in (
         auth,
         tickets,
+        ai,
+        knowledge,
         approvals,
         operations,
         dashboard,

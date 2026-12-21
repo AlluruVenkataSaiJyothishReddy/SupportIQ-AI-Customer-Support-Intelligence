@@ -99,14 +99,13 @@ test("a server error can be retried", async () => {
   expect(await card("Key metrics")).toBeInTheDocument();
 });
 
-test("every page in the menu opens, and unfinished ones say so", async () => {
+test("every page in the menu opens", async () => {
   serve({});
   open();
   for (const page of PAGES) {
     const menu = await screen.findAllByRole("link", { name: page.title });
     await userEvent.click(menu[0] as HTMLElement);
     expect(await screen.findByRole("heading", { level: 1, name: page.title })).toBeInTheDocument();
-    if (page.planned) expect(screen.getByText("Not built yet")).toBeInTheDocument();
   }
 });
 

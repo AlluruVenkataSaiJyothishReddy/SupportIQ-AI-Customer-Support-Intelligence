@@ -47,7 +47,9 @@ class SystemStatus(BaseModel):
 
     operations_mode: str
     ai_configured: bool
+    chat_model: str
     security_model: str
+    ai_requests_per_minute: int
     security_timeout_seconds: float
     reviewer_refund_limit: str
     max_refund_amount: str
