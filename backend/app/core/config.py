@@ -4,7 +4,7 @@ from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, HttpUrl, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,7 +15,9 @@ class OperationsMode(StrEnum):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+    model_config = SettingsConfigDict(
+        env_file=".env", extra="ignore", hide_input_in_errors=True, populate_by_name=True
+    )
 
     database_url: SecretStr
     jwt_secret: SecretStr = Field(min_length=32)
@@ -30,6 +32,26 @@ class Settings(BaseSettings):
     max_refund_amount: Decimal = Field(default=Decimal("5000.00"), gt=0)
 
     operations_mode: OperationsMode = OperationsMode.DEMO
+
+    # Optional. Without a key every sensitive AI action is refused; the rest of the app works.
+    llm_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("LLM_API_KEY", "GROQ_API_KEY")
+    )
+    llm_base_url: HttpUrl = HttpUrl("https://api.groq.com/openai/v1/")
+    security_model: str = "openai/gpt-oss-safeguard-20b"
+    security_timeout_seconds: float = Field(default=8.0, gt=0, le=60)
+
+    @field_validator("llm_api_key")
+    @classmethod
+    def _blank_key_is_no_key(cls, value: SecretStr | None) -> SecretStr | None:
+        return value if value and value.get_secret_value().strip() else None
+
+    @field_validator("llm_base_url")
+    @classmethod
+    def _key_needs_https(cls, value: HttpUrl) -> HttpUrl:
+        if value.scheme != "https" and value.host not in ("localhost", "127.0.0.1"):
+            raise ValueError("must use https, or the API key would be sent in the clear")
+        return value
 
     @model_validator(mode="after")
     def _keys_must_differ(self) -> "Settings":

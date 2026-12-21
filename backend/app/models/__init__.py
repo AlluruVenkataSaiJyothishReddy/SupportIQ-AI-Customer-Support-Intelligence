@@ -7,6 +7,7 @@ from app.models.approval import (
 )
 from app.models.audit import AuditLog
 from app.models.base import Base
+from app.models.security import SecurityEvent
 from app.models.ticket import Customer, Ticket
 from app.models.user import PermissionRecord, Role, User
 
@@ -21,6 +22,7 @@ __all__ = [
     "OperationStatus",
     "PermissionRecord",
     "Role",
+    "SecurityEvent",
     "Ticket",
     "User",
 ]

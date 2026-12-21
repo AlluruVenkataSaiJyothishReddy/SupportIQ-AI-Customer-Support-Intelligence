@@ -20,6 +20,11 @@ class PermissionDenied(AppError):
     code = "forbidden"
 
 
+class SecurityBlocked(AppError):
+    status_code = 403
+    code = "security_blocked"
+
+
 class NotFound(AppError):
     status_code = 404
     code = "not_found"

@@ -69,6 +69,8 @@ class ApprovalRequest(IdMixin, CreatedAtMixin, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     requested_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    # Set only when AI proposed the action: the scan that allowed it.
+    security_event_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("security_events.id"))
     reviewer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decision_note: Mapped[str | None] = mapped_column(Text)
@@ -77,6 +79,10 @@ class ApprovalRequest(IdMixin, CreatedAtMixin, Base):
     requested_by: Mapped[User] = relationship(foreign_keys=[requested_by_id])
     reviewer: Mapped[User | None] = relationship(foreign_keys=[reviewer_id])
     operation: Mapped["BusinessOperation | None"] = relationship(back_populates="approval")
+
+    @property
+    def proposed_by_ai(self) -> bool:
+        return self.security_event_id is not None
 
 
 class BusinessOperation(IdMixin, CreatedAtMixin, Base):

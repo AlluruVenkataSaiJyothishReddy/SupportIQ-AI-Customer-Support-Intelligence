@@ -3,7 +3,8 @@
 A customer support platform in which AI may propose sensitive actions, such as refunds, but only
 an authorised person can approve them.
 
-**Status: in development.** The backend foundation, sign-in and approval workflow exist today. The
+**Status: in development.** The backend foundation, sign-in, approval workflow and
+prompt-injection checks exist today. The
 dashboard, AI engine, knowledge base and reports do not yet. All business operations are
 **simulated**: no money moves and no order is changed.
 
@@ -34,6 +35,8 @@ uv run python -m app.cli seed-demo       # demo users and tickets; passwords are
 uv run uvicorn app.main:create_app --factory --reload
 ```
 
+An AI key is optional for now; see [AI security](docs/ai-security.md).
+
 Open <http://localhost:8000/docs> to try the API. To create a real account:
 `uv run python -m app.cli create-user --email you@example.com --name "Your Name" --role admin`
 
@@ -56,7 +59,7 @@ Tests start their own temporary PostgreSQL.
 
 Nobody can decide their own request.
 
-More detail: [approval security](docs/approval-security.md).
+More detail: [approval security](docs/approval-security.md) and [AI security](docs/ai-security.md).
 
 ## Licence
 

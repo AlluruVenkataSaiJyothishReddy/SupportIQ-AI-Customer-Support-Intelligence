@@ -47,3 +47,16 @@ def test_startup_errors_do_not_print_secrets():
 def test_real_modes_never_fall_back_to_demo(mode):
     with pytest.raises(RuntimeError, match="refusing to start"):
         build_adapter(make(operations_mode=mode))
+
+
+def test_ai_key_is_never_sent_over_plain_http():
+    with pytest.raises(ValidationError, match="https"):
+        make(llm_base_url="http://llm.example.com/v1/")
+
+
+@pytest.mark.parametrize("name", ["LLM_API_KEY", "GROQ_API_KEY"])
+def test_either_key_name_works(monkeypatch, name):
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv(name, "k")
+    assert make().llm_api_key.get_secret_value() == "k"

@@ -17,6 +17,7 @@ class Permission(StrEnum):
     DECIDE_REFUND_UNLIMITED = "approvals.decide.refund_unlimited"
     AUDIT_READ = "audit.read"
     USERS_MANAGE = "users.manage"
+    SECURITY_SCAN = "security.scan"
 
 
 class RoleName(StrEnum):
@@ -28,7 +29,12 @@ class RoleName(StrEnum):
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     RoleName.ADMIN: frozenset(
-        {Permission.APPROVALS_READ_ALL, Permission.AUDIT_READ, Permission.USERS_MANAGE}
+        {
+            Permission.APPROVALS_READ_ALL,
+            Permission.AUDIT_READ,
+            Permission.USERS_MANAGE,
+            Permission.SECURITY_SCAN,
+        }
     ),
     RoleName.MANAGER: frozenset(
         {
@@ -38,6 +44,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.DECIDE_CANCEL_ORDER,
             Permission.DECIDE_REFUND,
             Permission.DECIDE_REFUND_UNLIMITED,
+            Permission.SECURITY_SCAN,
             Permission.AUDIT_READ,
         }
     ),
@@ -49,5 +56,11 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.DECIDE_REFUND,
         }
     ),
-    RoleName.AGENT: frozenset({Permission.APPROVALS_REQUEST, Permission.APPROVALS_READ_OWN}),
+    RoleName.AGENT: frozenset(
+        {
+            Permission.APPROVALS_REQUEST,
+            Permission.APPROVALS_READ_OWN,
+            Permission.SECURITY_SCAN,
+        }
+    ),
 }

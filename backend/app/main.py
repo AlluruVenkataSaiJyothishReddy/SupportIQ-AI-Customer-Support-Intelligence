@@ -8,19 +8,22 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import approvals, audit, auth
+from app.api import approvals, audit, auth, security
 from app.core.config import Settings, get_settings
 from app.core.db import build_engine, build_session_factory
 from app.core.errors import AppError
 from app.integrations.base import OperationsAdapter
 from app.integrations.registry import build_adapter
+from app.security.gate import SecurityGate, build_gate
 from app.services.audit import request_id_var
 
 logger = logging.getLogger(__name__)
 
 
 def create_app(
-    settings: Settings | None = None, adapter: OperationsAdapter | None = None
+    settings: Settings | None = None,
+    adapter: OperationsAdapter | None = None,
+    gate: SecurityGate | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     adapter = adapter or build_adapter(settings)
@@ -34,6 +37,7 @@ def create_app(
     app = FastAPI(title="SupportIQ API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.adapter = adapter
+    app.state.gate = gate = gate or build_gate(settings)
     app.state.session_factory = build_session_factory(engine)
 
     @app.middleware("http")
@@ -70,10 +74,12 @@ def create_app(
                 "status": "ok" if ok else "unavailable",
                 "database": database,
                 "operations_mode": adapter.mode.value,
+                # "configured" means a key is set, not that the provider is answering.
+                "ai_security": "configured" if gate.classifier_configured else "not_configured",
             },
             200 if ok else 503,
         )
 
-    for module in (auth, approvals, audit):
+    for module in (auth, approvals, audit, security):
         app.include_router(module.router)
     return app

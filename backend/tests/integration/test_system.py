@@ -13,7 +13,12 @@ from tests.conftest import alembic_config
 
 def test_health(world):
     r = world.client.get("/health")
-    assert r.json() == {"status": "ok", "database": "ok", "operations_mode": "demo"}
+    assert r.json() == {
+        "status": "ok",
+        "database": "ok",
+        "operations_mode": "demo",
+        "ai_security": "configured",
+    }
     assert r.headers["X-Request-ID"]
 
 

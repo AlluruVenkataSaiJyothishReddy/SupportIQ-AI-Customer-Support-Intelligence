@@ -17,7 +17,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import OperationsMode, Settings
-from app.core.errors import Conflict, Expired, InvalidAction, NotFound, PermissionDenied
+from app.core.errors import (
+    Conflict,
+    Expired,
+    InvalidAction,
+    NotFound,
+    PermissionDenied,
+    SecurityBlocked,
+)
 from app.core.permissions import Permission
 from app.core.security import sign_payload, signatures_match, utcnow
 from app.integrations.base import OperationRejected, OperationResult, OperationsAdapter
@@ -27,6 +34,7 @@ from app.models import (
     ApprovalStatus,
     BusinessOperation,
     OperationStatus,
+    SecurityEvent,
     Ticket,
     User,
 )
@@ -52,6 +60,7 @@ def _signature(approval: ApprovalRequest, settings: Settings) -> str:
             "arguments": approval.arguments,
             "requested_by_id": str(approval.requested_by_id),
             "expires_at": int(approval.expires_at.timestamp()),
+            "security_event_id": str(approval.security_event_id or ""),
         },
         settings,
     )
@@ -63,7 +72,9 @@ def create_request(
     ticket_id: uuid.UUID,
     action: RefundAction | CancelOrderAction,
     settings: Settings,
+    security_event_id: uuid.UUID | None = None,
 ) -> ApprovalRequest:
+    """`security_event_id` marks an AI proposal; only services.ai_actions may pass it."""
     actor_id = requester.id
 
     def deny(reason: str) -> None:
@@ -120,6 +131,7 @@ def create_request(
         order_reference=action.order_reference,
         arguments=action.model_dump(mode="json"),
         requested_by_id=actor_id,
+        security_event_id=security_event_id,
         # Whole seconds, so the signed value survives the database round trip exactly.
         expires_at=(utcnow() + timedelta(minutes=settings.approval_ttl_minutes)).replace(
             microsecond=0
@@ -142,6 +154,7 @@ def create_request(
         target_type=_TARGET,
         target_id=approval.id,
         arguments=approval.arguments,
+        proposed_by_ai=approval.proposed_by_ai,
     )
     db.commit()
     return approval
@@ -219,6 +232,12 @@ def decide(
         logger.error("Approval %s failed its integrity check", approval_id)
         deny("integrity_check_failed")
         raise Conflict("This request failed its integrity check and cannot be decided")
+
+    if approval.security_event_id is not None:
+        event = db.get(SecurityEvent, approval.security_event_id)
+        if event is None or event.state != "safe" or event.ticket_id != approval.ticket_id:
+            deny("security_check_not_safe")
+            raise SecurityBlocked("The security check for this AI proposal did not pass")
 
     refusal = _authorise_reviewer(reviewer, approval, action, settings)
     if refusal:

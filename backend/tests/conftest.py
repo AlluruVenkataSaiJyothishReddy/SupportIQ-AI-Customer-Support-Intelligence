@@ -18,6 +18,7 @@ from app.core.security import hash_password
 from app.integrations.demo import DemoAdapter
 from app.main import create_app
 from app.models import AuditLog, Customer, Role, Ticket, User
+from app.security.gate import SecurityGate
 
 PASSWORD = "correct horse battery"
 PASSWORD_HASH = hash_password(PASSWORD)
@@ -70,6 +71,7 @@ def settings(new_database):
         jwt_secret="j" * 40,
         approval_signing_key="a" * 40,
         operations_mode="demo",
+        llm_api_key=None,
     )
 
 
@@ -87,12 +89,28 @@ class RecordingAdapter(DemoAdapter):
         return super().execute(action, arguments, idempotency_key)
 
 
+class StubClassifier:
+    """Stands in for the AI provider. `answer` is a verdict, or an exception to raise."""
+
+    def __init__(self, answer=False):
+        self.answer = answer
+        self.seen = []
+
+    def is_injection(self, text):
+        self.seen.append(text)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
 @dataclass
 class World:
     client: TestClient
     adapter: RecordingAdapter
     settings: Settings
     sessions: object
+    classifier: StubClassifier
+    gate: SecurityGate
     users: dict = field(default_factory=dict)
     tickets: list = field(default_factory=list)
     tokens: dict = field(default_factory=dict)
@@ -151,10 +169,12 @@ class World:
 @pytest.fixture
 def world(settings):
     adapter = RecordingAdapter()
-    app = create_app(settings, adapter)
+    classifier = StubClassifier()
+    gate = SecurityGate(classifier)
+    app = create_app(settings, adapter, gate)
     sessions = app.state.session_factory
     with TestClient(app) as client, sessions() as db:
-        w = World(client, adapter, settings, sessions)
+        w = World(client, adapter, settings, sessions, classifier, gate)
         people = {r.value: r for r in RoleName} | {
             "agent2": RoleName.AGENT,
             "manager2": RoleName.MANAGER,

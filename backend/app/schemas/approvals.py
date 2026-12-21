@@ -46,6 +46,7 @@ class ApprovalOut(BaseModel):
     created_at: datetime
     expires_at: datetime
     requested_by_id: uuid.UUID
+    proposed_by_ai: bool
     reviewer_id: uuid.UUID | None
     decided_at: datetime | None
     decision_note: str | None

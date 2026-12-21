@@ -10,6 +10,7 @@ from app.core.errors import AuthenticationError, PermissionDenied
 from app.core.permissions import Permission
 from app.integrations.base import OperationsAdapter
 from app.models import User
+from app.security.gate import SecurityGate
 from app.services import audit
 from app.services.auth import authenticate
 
@@ -29,9 +30,14 @@ def get_adapter(request: Request) -> OperationsAdapter:
     return request.app.state.adapter
 
 
+def get_gate(request: Request) -> SecurityGate:
+    return request.app.state.gate
+
+
 DbSession = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_app_settings)]
 Adapter = Annotated[OperationsAdapter, Depends(get_adapter)]
+Gate = Annotated[SecurityGate, Depends(get_gate)]
 
 
 def get_current_user(
