@@ -281,6 +281,8 @@ def rebuild_index(db: Session, index: KnowledgeIndex) -> int:
         .where(KnowledgeDocument.status == DocumentStatus.READY)
         .options(joinedload(DocumentChunk.document))
     ).all()
+    # Leftovers are never shown, but enough of them would crowd real passages out of the results.
+    index.remove_all_except(set(db.scalars(select(DocumentChunk.id))))
     for demo in (False, True):
         index.add(
             [(c.id, c.content) for c in chunks if c.document.is_demo is demo],

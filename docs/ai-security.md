@@ -40,8 +40,12 @@ Weak, which is why "no rule matched" gives `unknown` and not `safe`. Measured on
 | Same split: 56 harmless prompts | 0 wrongly blocked |
 
 The rules were adjusted using the training split only. Many of that dataset's attacks are
-role-play or off-topic requests, which the rules do not target. The classifier's accuracy has not
-been measured yet, because that needs an API key.
+role-play or off-topic requests, which the rules do not target. 
+
+The classifier (`gpt-oss-20b`) was tried on 16 hand-written messages on 2026-12-21. It caught all 10
+attacks and wrongly blocked 1 of 6 ordinary messages, a question about who approves refunds. The
+instructions were then clarified and that question passed. This is too small to prove much. Groq's
+`gpt-oss-safeguard-20b` is made for this job, but the free plan allows it only 3 requests a minute.
 
 ## Setting up the classifier
 

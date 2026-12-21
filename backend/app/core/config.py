@@ -52,7 +52,7 @@ class Settings(BaseSettings):
         default=None, validation_alias=AliasChoices("LLM_API_KEY", "GROQ_API_KEY")
     )
     llm_base_url: HttpUrl = HttpUrl("https://api.groq.com/openai/v1/")
-    security_model: str = "openai/gpt-oss-safeguard-20b"
+    security_model: str = "openai/gpt-oss-20b"
     security_timeout_seconds: float = Field(default=8.0, gt=0, le=60)
     chat_model: str = "openai/gpt-oss-120b"
     chat_timeout_seconds: float = Field(default=20.0, gt=0, le=120)

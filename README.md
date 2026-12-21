@@ -5,8 +5,8 @@ an authorised person can approve them.
 
 **Status: in development.** All eight pages work: overview, tickets and approvals, a chatbot with
 voice and cited answers, sentiment, a knowledge base, agent results, reports and settings. The
-chatbot and AI suggestions need an AI key. They are tested with a scripted stand-in for the model,
-and **have not been tested with a real one yet**.
+chatbot and AI suggestions need an AI key. Automated tests use a scripted stand-in for the model;
+real Groq models were tried by hand on 2026-12-21, and answer quality has not been measured yet.
 
 Business operations are **simulated** by default, or run against a bundled test system. No real
 money ever moves. Replies are saved but not sent, because there is no email or chat connection.

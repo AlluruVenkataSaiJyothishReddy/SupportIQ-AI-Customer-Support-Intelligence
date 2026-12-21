@@ -57,6 +57,10 @@ class KnowledgeIndex:
         if keys:
             self._open().delete(ids=[str(k) for k in keys])
 
+    def remove_all_except(self, keys: set[uuid.UUID]) -> None:
+        stored = self._open().get(include=[])["ids"]
+        self.remove([uuid.UUID(k) for k in stored if uuid.UUID(k) not in keys])
+
     def search(self, text: str, *, is_demo: bool, limit: int) -> list[tuple[uuid.UUID, float]]:
         """The closest passages with their cosine similarity, best first."""
         found = self._open().query(

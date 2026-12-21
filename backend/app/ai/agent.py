@@ -73,16 +73,19 @@ class GroundedAnswer(BaseModel):
 _CATEGORIES = """Categories: billing (charges, invoices, refunds, plans), technical (errors, bugs,
 slowness), feature_request, account (sign-in, profile, ownership), other."""
 
-UNDERSTAND = f"""You read a customer support chat and describe the customer's LAST message.
+UNDERSTAND = f"""You describe last_message, which a customer just sent. earlier_messages only show
+what it refers to; the customer may have changed the subject.
 kind:
-- refund: asks for their own money back now. A question about refund rules is a "question".
-- cancel_order: asks to cancel their own order now.
+- refund: asks for their own money back now.
+- cancel_order: tells you to cancel their own order now.
+  Asking whether, how or when they can get a refund or cancel is a "question".
 - wants_person: asks for a human.
 - small_talk: only a greeting or thanks.
 - question: anything else.
 {_CATEGORIES}
 sentiment: how the customer feels, judged from their words.
-search_query: for a question, the question rewritten so it can be understood without the chat.
+search_query: for a question, the question in last_message, rewritten in English so it can be
+understood without the chat.
 amount: for a refund, the amount the customer stated anywhere in the chat, otherwise null. Never
 guess it or calculate it.
 reason: for a refund or cancel_order, the customer's reason in a few words."""
@@ -94,10 +97,11 @@ priority: urgent (service unusable, money lost, or security), high (seriously bl
 sentiment: how the customer feels, judged from their words.
 reason: one short sentence explaining the category and priority."""
 
-ANSWER = """You answer a customer's question using ONLY the numbered passages.
+ANSWER = """You answer the customer's last_message using ONLY the numbered passages.
+- earlier_messages only show what it refers to. Do not answer an earlier question again.
 - If they do not contain the answer, set found to false and leave answer empty.
-- Otherwise answer in at most 120 words, friendly and direct, in the customer's language, and list
-  the numbers of the passages you used in sources. Do not write the numbers in the answer.
+- Otherwise answer in at most 120 words, friendly and direct, in the language of last_message, and
+  list the numbers of the passages you used in sources. Do not write the numbers in the answer.
 - Never say that a refund, cancellation or any other action has been done or will be done.
 - Never add facts, links, prices or promises that are not in the passages."""
 
@@ -144,6 +148,12 @@ class State(Decision, total=False):
     sources: list[Source]
 
 
+def _split(chat: list[dict[str, str]]) -> dict[str, Any]:
+    """Keep the message to answer apart: in one list, the model sometimes answers an old one."""
+    last = max((i for i, m in enumerate(chat) if m["from"] == "customer"), default=len(chat) - 1)
+    return {"earlier_messages": chat[:last], "last_message": chat[last]["text"]}
+
+
 def _check(state: State, runtime: Runtime[Tools]) -> State:
     if runtime.context.scan(state["chat"][-1]["text"]) == SecurityState.BLOCKED:
         return {"outcome": "hand_over", "why": "blocked"}
@@ -153,7 +163,7 @@ def _check(state: State, runtime: Runtime[Tools]) -> State:
 
 
 def _understand(state: State, runtime: Runtime[Tools]) -> State:
-    u = runtime.context.model.ask(UNDERSTAND, {"chat": state["chat"]}, Understanding)
+    u = runtime.context.model.ask(UNDERSTAND, _split(state["chat"]), Understanding)
     result: State = {"understanding": u}
     if u.kind == "wants_person":
         result |= {"outcome": "hand_over", "why": "customer_asked"}
@@ -188,7 +198,7 @@ def grounded_answer(
         {"number": n, "title": s.title, "heading": s.heading, "text": s.content}
         for n, s in numbered.items()
     ]
-    reply = model.ask(ANSWER, {"chat": chat, "passages": passages}, GroundedAnswer)
+    reply = model.ask(ANSWER, _split(chat) | {"passages": passages}, GroundedAnswer)
     if not reply.found or not reply.answer.strip():
         return None, [], "not_in_knowledge_base"
     used = sorted(set(reply.sources))

@@ -48,6 +48,10 @@ Put a Groq key in `backend/.env` as `GROQ_API_KEY=...` and restart the API. Docu
 without a key; the chatbot and suggestions do not. Any OpenAI-compatible provider works: see
 `LLM_BASE_URL`, `CHAT_MODEL` and `SECURITY_MODEL`.
 
+Groq's free plan allowed 10 requests a minute and 100 a day for each model on 2026-12-21. An answer
+takes two requests, so that is about 5 questions a minute and 50 a day. When a limit is reached, the
+app waits a few seconds and tries once more, then hands the chat to a person.
+
 Customer messages and knowledge passages are sent to the provider. Email addresses, phone numbers and
 card numbers are masked first; names and other details are not.
 
@@ -66,7 +70,8 @@ Search, measured on 2026-12-21 with 28 questions that were not used for tuning:
 | Off-topic question refused | 8 of 8 |
 
 This is a small test on five short invented articles. Answers and classification have **not** been
-measured with a real model yet, because that needs a key.
+measured yet: it takes about 36 requests, a third of the free daily limit. `reindex-knowledge` also
+removes leftover vectors, which can otherwise crowd real passages out of the results.
 
 ## Voice
 

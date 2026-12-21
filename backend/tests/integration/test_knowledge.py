@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 
 from app.ai.index import KnowledgeIndex
@@ -85,6 +87,17 @@ def test_a_lost_index_is_rebuilt_from_the_database(world, tmp_path):
     with world.sessions() as db:
         [(best, _), *_] = knowledge.search(db, new, "money return", is_demo=False)
         assert best.heading == "Refunds" and new.count() == 3
+
+
+def test_rebuilding_removes_leftovers_that_crowd_out_real_passages(world):
+    upload(world)
+    text = "when does my money return"
+    world.index.add([(uuid.uuid4(), text) for _ in range(50)], is_demo=False)
+    assert search(world, text) == []
+    with world.sessions() as db:
+        assert knowledge.rebuild_index(db, world.index) == 2
+    assert world.index.count() == 2
+    assert search(world, text)
 
 
 @pytest.mark.parametrize(

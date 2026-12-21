@@ -69,7 +69,7 @@ def new_database(pg):
 
 
 @pytest.fixture
-def settings(new_database):
+def settings(new_database, tmp_path):
     return Settings(
         _env_file=None,
         database_url=new_database().render_as_string(hide_password=False),
@@ -77,6 +77,7 @@ def settings(new_database):
         approval_signing_key="a" * 40,
         operations_mode="demo",
         llm_api_key=None,
+        chroma_dir=tmp_path / "chroma",  # never the developer's own search index
     )
 
 

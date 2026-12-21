@@ -35,6 +35,7 @@ def gate_with(handler, seen=None):
             base_url="https://llm.example.com/v1/",
             model="m",
             timeout_seconds=2,
+            busy_wait_seconds=0,
             transport=httpx.MockTransport(handle),
         )
     )
@@ -105,6 +106,25 @@ def test_unclear_answers_are_unknown(bad):
 )
 def test_error_statuses_are_unknown_even_with_a_safe_body(status, reason):
     assert outcome(gate_with(httpx.Response(status, json=reply()))) == ("unknown", reason)
+
+
+@pytest.mark.parametrize(
+    ("second", "expected"),
+    [
+        (reply(), ("safe", "passed_all_checks")),
+        (reply('{"verdict": "injection"}'), ("blocked", "classifier")),
+        (httpx.Response(429), ("unknown", "rate_limited")),
+    ],
+)
+def test_a_busy_provider_is_asked_once_more(second, expected):
+    asked = []
+
+    def answer(request):
+        asked.append(request)
+        return httpx.Response(429) if len(asked) == 1 else second
+
+    assert outcome(gate_with(answer)) == expected
+    assert len(asked) == 2
 
 
 def test_network_failure_and_unexpected_errors_are_unknown():
