@@ -1,15 +1,50 @@
 # SupportIQ – AI Customer Support Intelligence
 
-A customer support platform in which AI may propose sensitive actions, such as refunds, but only
-an authorised person can approve them.
+SupportIQ helps a support team handle tickets, answer customers with AI and see how they are doing.
+AI can suggest a refund or a cancellation, but **only a person can approve one**.
 
-All eight pages work: overview, tickets and approvals, a chatbot with voice and cited answers,
-sentiment, a knowledge base, agent results, reports and settings. The chatbot and AI suggestions need
-an AI key. Automated tests use a scripted stand-in for the model; real Groq models were tried by hand
-on 2026-12-21, and answer quality has not been measured yet.
+![Overview page with demo data](docs/images/overview.png)
 
-Business operations are **simulated** by default, or run against a bundled test system. No real
-money ever moves. Replies are saved but not sent, because there is no email or chat connection.
+## What it does
+
+| Page | What you can do there |
+|---|---|
+| Overview | See satisfaction, response time, backlog, topics and customer health |
+| Tickets & Cases | Search, assign, escalate and answer tickets; approve refunds and cancellations |
+| AI Chatbot & Voice | Chat by text or voice, with answers that show their sources |
+| Sentiment Analysis | Find unhappy customers and those at risk |
+| Knowledge Base | Add the PDF, TXT and MD files that the chatbot may answer from |
+| Agent Performance | Compare results of the team and of AI |
+| Reports | View five reports and download them as CSV |
+| Settings | Manage accounts and roles, and read security checks and the audit log |
+
+The chatbot answers only from the knowledge base. If it finds nothing, it passes the chat to a person:
+
+![Chatbot answering with a source and sending a refund request for approval](docs/images/chatbot.png)
+
+## Why it is safe to let AI help
+
+- The AI can only read and decide. It cannot reach the database or the order system.
+- A refund or cancellation needs a second person, and nobody can approve their own request.
+- Messages are checked for attempts to manipulate the AI. If that check fails, no action is allowed.
+- Emails, phone numbers and card numbers are hidden before text goes to the AI provider.
+- Every decision and every refusal is written to an audit log that cannot be edited.
+
+## Built with
+
+- **Website:** React, TypeScript, Vite, Tailwind CSS and Recharts
+- **Server:** Python, FastAPI, SQLAlchemy and Alembic
+- **Data:** PostgreSQL, and ChromaDB for searching articles by meaning
+- **AI:** LangGraph, LangChain and models from Groq or any OpenAI-compatible provider
+
+## What is not real, or not done
+
+- Refunds and cancellations are **simulated**, or run against a bundled test system. No money moves.
+- The demo tickets, customers and figures are invented, and labelled that way on every page.
+- Replies are saved but not sent, because there is no email or chat connection.
+- The chatbot was tried by hand with real Groq models on 2026-12-21. The quality of its answers has not
+  been measured yet. Automated tests use a scripted stand-in for the model.
+- The Docker containers are written but have not been built yet.
 
 ## Run it locally
 
