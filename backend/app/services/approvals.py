@@ -27,7 +27,7 @@ from app.core.errors import (
 )
 from app.core.permissions import Permission
 from app.core.security import sign_payload, signatures_match, utcnow
-from app.integrations.base import OperationRejected, OperationResult, OperationsAdapter
+from app.integrations.base import OperationRejected, OperationResult, OperationsAdapter, Order
 from app.models import (
     ActionType,
     ApprovalRequest,
@@ -40,6 +40,7 @@ from app.models import (
 )
 from app.schemas.actions import CancelOrderAction, RefundAction, sensitive_action_adapter
 from app.services import audit
+from app.services.operations import fetch_order
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +57,7 @@ def _signature(approval: ApprovalRequest, settings: Settings) -> str:
             "id": str(approval.id),
             "ticket_id": str(approval.ticket_id),
             "action": approval.action,
+            "mode": approval.mode,
             "order_reference": approval.order_reference,
             "arguments": approval.arguments,
             "requested_by_id": str(approval.requested_by_id),
@@ -66,11 +68,27 @@ def _signature(approval: ApprovalRequest, settings: Settings) -> str:
     )
 
 
+def _order_problem(
+    order: Order | None, action: RefundAction | CancelOrderAction
+) -> tuple[str, str] | None:
+    """An early check for a clear message. The provider enforces the same rules when it runs."""
+    if order is None:
+        return "order_not_found", "No matching order was found for this ticket's customer"
+    if isinstance(action, CancelOrderAction):
+        return None if order.can_cancel else ("not_cancellable", "This order cannot be cancelled")
+    if action.currency != order.currency:
+        return "wrong_currency", f"This order was paid in {order.currency}"
+    if action.amount > order.refundable:
+        return "amount_over_refundable", "The amount is more than can be refunded on this order"
+    return None
+
+
 def create_request(
     db: Session,
     requester: User,
     ticket_id: uuid.UUID,
     action: RefundAction | CancelOrderAction,
+    adapter: OperationsAdapter,
     settings: Settings,
     security_event_id: uuid.UUID | None = None,
 ) -> ApprovalRequest:
@@ -98,8 +116,19 @@ def create_request(
     if isinstance(action, RefundAction) and action.amount > settings.max_refund_amount:
         deny("amount_over_maximum")
         raise InvalidAction("Refund amount is above the maximum allowed")
+    if ticket.is_demo and adapter.mode is OperationsMode.PRODUCTION:
+        deny("demo_ticket_in_production")
+        raise InvalidAction("Demo tickets cannot be used with real operations")
+
+    order = fetch_order(db, ticket, adapter)
+    problem = _order_problem(order, action)
+    if problem:
+        code, message = problem
+        deny(code)
+        raise InvalidAction(message)
 
     same_action = (
+        ApprovalRequest.mode == adapter.mode.value,
         ApprovalRequest.action == action.action.value,
         ApprovalRequest.order_reference == action.order_reference,
     )
@@ -115,6 +144,7 @@ def create_request(
     )
     already_run = db.scalar(
         select(BusinessOperation.id).where(
+            BusinessOperation.mode == adapter.mode.value,
             BusinessOperation.action == action.action.value,
             BusinessOperation.order_reference == action.order_reference,
             BusinessOperation.status != OperationStatus.FAILED,
@@ -128,6 +158,7 @@ def create_request(
         id=uuid.uuid4(),
         ticket_id=ticket.id,
         action=action.action.value,
+        mode=adapter.mode.value,
         order_reference=action.order_reference,
         arguments=action.model_dump(mode="json"),
         requested_by_id=actor_id,
@@ -232,6 +263,11 @@ def decide(
         logger.error("Approval %s failed its integrity check", approval_id)
         deny("integrity_check_failed")
         raise Conflict("This request failed its integrity check and cannot be decided")
+
+    if approval.mode != adapter.mode.value:
+        mode = approval.mode
+        deny("mode_changed", requested_in=mode, active=adapter.mode.value)
+        raise Conflict(f"This was requested in {mode} mode, which is not active now")
 
     if approval.security_event_id is not None:
         event = db.get(SecurityEvent, approval.security_event_id)

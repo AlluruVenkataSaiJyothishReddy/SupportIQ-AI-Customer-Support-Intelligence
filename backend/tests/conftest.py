@@ -3,6 +3,7 @@ prevent duplicate approvals. Each test gets its own database, cloned from a migr
 
 import uuid
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 import pixeltable_pgserver
 import pytest
@@ -15,6 +16,7 @@ from alembic import command
 from app.core.config import Settings
 from app.core.permissions import RoleName
 from app.core.security import hash_password
+from app.integrations.base import Order
 from app.integrations.demo import DemoAdapter
 from app.main import create_app
 from app.models import AuditLog, Customer, Role, Ticket, User
@@ -79,6 +81,10 @@ class RecordingAdapter(DemoAdapter):
     """The real demo adapter, plus a call log and an optional replacement behaviour."""
 
     def __init__(self):
+        super().__init__(
+            Order(reference, "customer@example.com", "processing", total, total, "USD", True)
+            for reference, total in {"ORD-1001": Decimal(9999), "ORD-1002": Decimal(80)}.items()
+        )
         self.calls = []
         self.behaviour = None
 

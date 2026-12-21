@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.errors import InvalidAction, NotFound, PermissionDenied, SecurityBlocked
 from app.core.permissions import Permission
+from app.integrations.base import OperationsAdapter
 from app.models import ApprovalRequest, Ticket, User
 from app.schemas.actions import sensitive_action_adapter
 from app.security.gate import SecurityGate, SecurityState
@@ -27,6 +28,7 @@ def propose(
     ticket_id: uuid.UUID,
     source_text: str,
     model_output: Any,
+    adapter: OperationsAdapter,
     settings: Settings,
 ) -> ApprovalRequest:
     """Turn untrusted model output into a pending approval request.
@@ -68,5 +70,5 @@ def propose(
         deny("invalid_model_output")
         raise InvalidAction("The AI proposed an action that is not allowed") from exc
     return approvals.create_request(
-        db, on_behalf_of, ticket_id, action, settings, security_event_id=event.id
+        db, on_behalf_of, ticket_id, action, adapter, settings, security_event_id=event.id
     )

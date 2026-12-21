@@ -36,11 +36,15 @@ def _one_of(column: str, enum: type[StrEnum]) -> str:
     return f"{column} IN ({', '.join(repr(m.value) for m in enum)})"
 
 
+_MODE_VALID = "mode IN ('demo', 'sandbox', 'production')"
+
+
 class ApprovalRequest(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "approval_requests"
     __table_args__ = (
         CheckConstraint(_one_of("action", ActionType), name="action_valid"),
         CheckConstraint(_one_of("status", ApprovalStatus), name="status_valid"),
+        CheckConstraint(_MODE_VALID, name="mode_valid"),
         CheckConstraint(
             "reviewer_id IS NULL OR reviewer_id <> requested_by_id", name="no_self_review"
         ),
@@ -52,6 +56,7 @@ class ApprovalRequest(IdMixin, CreatedAtMixin, Base):
         # At most one open request per action and order, even under concurrent submissions.
         Index(
             "uq_approval_requests_open",
+            "mode",
             "action",
             "order_reference",
             unique=True,
@@ -64,6 +69,8 @@ class ApprovalRequest(IdMixin, CreatedAtMixin, Base):
     action: Mapped[str] = mapped_column(String(40))
     order_reference: Mapped[str] = mapped_column(String(40))
     arguments: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The environment it was requested in. It can only ever be executed there.
+    mode: Mapped[str] = mapped_column(String(20))
     signature: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(20), default=ApprovalStatus.PENDING.value)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -90,13 +97,14 @@ class BusinessOperation(IdMixin, CreatedAtMixin, Base):
     __table_args__ = (
         CheckConstraint(_one_of("action", ActionType), name="action_valid"),
         CheckConstraint(_one_of("status", OperationStatus), name="status_valid"),
-        CheckConstraint("mode IN ('demo', 'sandbox', 'production')", name="mode_valid"),
+        CheckConstraint(_MODE_VALID, name="mode_valid"),
         # The database itself refuses a demo result recorded as real, and the reverse.
         CheckConstraint("status <> 'confirmed' OR mode <> 'demo'", name="demo_never_confirmed"),
         CheckConstraint("status <> 'simulated' OR mode = 'demo'", name="simulated_only_in_demo"),
         # An action runs once per order unless the earlier attempt definitely failed.
         Index(
             "uq_business_operations_live",
+            "mode",
             "action",
             "order_reference",
             unique=True,
@@ -113,5 +121,7 @@ class BusinessOperation(IdMixin, CreatedAtMixin, Base):
     provider_reference: Mapped[str | None] = mapped_column(String(200))
     detail: Mapped[str | None] = mapped_column(Text)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the first outcome was unclear and someone settled it later.
+    resolved_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 
     approval: Mapped[ApprovalRequest] = relationship(back_populates="operation")

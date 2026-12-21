@@ -18,6 +18,8 @@ class Permission(StrEnum):
     AUDIT_READ = "audit.read"
     USERS_MANAGE = "users.manage"
     SECURITY_SCAN = "security.scan"
+    ORDERS_READ = "orders.read"
+    OPERATIONS_RESOLVE = "operations.resolve"
 
 
 class RoleName(StrEnum):
@@ -44,6 +46,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.DECIDE_CANCEL_ORDER,
             Permission.DECIDE_REFUND,
             Permission.DECIDE_REFUND_UNLIMITED,
+            Permission.ORDERS_READ,
+            Permission.OPERATIONS_RESOLVE,
             Permission.SECURITY_SCAN,
             Permission.AUDIT_READ,
         }
@@ -54,6 +58,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.APPROVALS_READ_ALL,
             Permission.DECIDE_CANCEL_ORDER,
             Permission.DECIDE_REFUND,
+            Permission.ORDERS_READ,
         }
     ),
     RoleName.AGENT: frozenset(
@@ -61,6 +66,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.APPROVALS_REQUEST,
             Permission.APPROVALS_READ_OWN,
             Permission.SECURITY_SCAN,
+            Permission.ORDERS_READ,
         }
     ),
 }

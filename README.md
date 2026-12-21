@@ -5,8 +5,8 @@ an authorised person can approve them.
 
 **Status: in development.** The backend foundation, sign-in, approval workflow and
 prompt-injection checks exist today. The
-dashboard, AI engine, knowledge base and reports do not yet. All business operations are
-**simulated**: no money moves and no order is changed.
+dashboard, AI engine, knowledge base and reports do not yet. Business operations
+are **simulated** by default, or run against a bundled test system. No real money ever moves.
 
 ## Run it locally
 
@@ -59,7 +59,8 @@ Tests start their own temporary PostgreSQL.
 
 Nobody can decide their own request.
 
-More detail: [approval security](docs/approval-security.md) and [AI security](docs/ai-security.md).
+More detail: [approval security](docs/approval-security.md),
+[AI security](docs/ai-security.md) and [business operations](docs/business-operations.md).
 
 ## Licence
 

@@ -23,9 +23,9 @@ Reviewer = Annotated[
 
 @router.post("", status_code=201, response_model=ApprovalOut)
 def create(
-    body: ApprovalCreate, db: DbSession, user: Requester, settings: AppSettings
+    body: ApprovalCreate, db: DbSession, user: Requester, adapter: Adapter, settings: AppSettings
 ) -> ApprovalRequest:
-    return approvals.create_request(db, user, body.ticket_id, body.request, settings)
+    return approvals.create_request(db, user, body.ticket_id, body.request, adapter, settings)
 
 
 @router.get("", response_model=list[ApprovalOut])

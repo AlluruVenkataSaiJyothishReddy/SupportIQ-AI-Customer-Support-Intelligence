@@ -15,6 +15,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.db import build_engine, build_session_factory
 from app.core.permissions import RoleName
+from app.integrations.demo import DEMO_CUSTOMER_EMAIL
 from app.models import Customer, Ticket
 from app.security.gate import build_gate
 from app.services.users import create_user
@@ -102,7 +103,7 @@ def seed_demo(db) -> None:
             is_demo=True,
         )
         print(f"  {role.value:<9} {email:<28} {password}")
-    customer = Customer(name="Demo Customer", email="demo.customer@example.com", is_demo=True)
+    customer = Customer(name="Demo Customer", email=DEMO_CUSTOMER_EMAIL, is_demo=True)
     tickets = [
         Ticket(customer=customer, subject=s, order_reference=o, is_demo=True)
         for s, o in DEMO_TICKETS

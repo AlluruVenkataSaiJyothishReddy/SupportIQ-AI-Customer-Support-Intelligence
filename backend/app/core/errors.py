@@ -40,6 +40,11 @@ class Expired(AppError):
     code = "expired"
 
 
+class ServiceUnavailable(AppError):
+    status_code = 503
+    code = "service_unavailable"
+
+
 class InvalidAction(AppError):
     status_code = 422
     code = "invalid_action"

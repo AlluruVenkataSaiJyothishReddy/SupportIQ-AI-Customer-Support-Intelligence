@@ -44,7 +44,8 @@ def test_startup_errors_do_not_print_secrets():
 
 
 @pytest.mark.parametrize("mode", ["sandbox", "production"])
-def test_real_modes_never_fall_back_to_demo(mode):
+def test_real_modes_never_fall_back_to_demo(mode, monkeypatch):
+    monkeypatch.delenv("SANDBOX_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="refusing to start"):
         build_adapter(make(operations_mode=mode))
 

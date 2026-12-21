@@ -33,6 +33,13 @@ class Settings(BaseSettings):
 
     operations_mode: OperationsMode = OperationsMode.DEMO
 
+    # Used only when OPERATIONS_MODE=sandbox.
+    sandbox_base_url: HttpUrl | None = None
+    sandbox_api_key: SecretStr | None = None
+    operations_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # After this long an unanswered operation can no longer be in flight, so it may be settled.
+    operation_stale_minutes: int = Field(default=5, ge=2)
+
     # Optional. Without a key every sensitive AI action is refused; the rest of the app works.
     llm_api_key: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("LLM_API_KEY", "GROQ_API_KEY")
@@ -41,14 +48,16 @@ class Settings(BaseSettings):
     security_model: str = "openai/gpt-oss-safeguard-20b"
     security_timeout_seconds: float = Field(default=8.0, gt=0, le=60)
 
-    @field_validator("llm_api_key")
+    @field_validator("llm_api_key", "sandbox_api_key")
     @classmethod
     def _blank_key_is_no_key(cls, value: SecretStr | None) -> SecretStr | None:
         return value if value and value.get_secret_value().strip() else None
 
-    @field_validator("llm_base_url")
+    @field_validator("llm_base_url", "sandbox_base_url")
     @classmethod
-    def _key_needs_https(cls, value: HttpUrl) -> HttpUrl:
+    def _key_needs_https(cls, value: HttpUrl | None) -> HttpUrl | None:
+        if value is None:
+            return None
         if value.scheme != "https" and value.host not in ("localhost", "127.0.0.1"):
             raise ValueError("must use https, or the API key would be sent in the clear")
         return value

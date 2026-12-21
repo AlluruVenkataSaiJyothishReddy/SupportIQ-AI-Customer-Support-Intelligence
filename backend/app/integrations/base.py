@@ -1,9 +1,7 @@
-"""Contract between SupportIQ and the systems that move money or change orders.
-
-Phase 4 adds the sandbox and production sides of this interface.
-"""
+"""Contract between SupportIQ and the systems that move money or change orders."""
 
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Protocol
 
 from app.core.config import OperationsMode
@@ -18,6 +16,21 @@ class OperationRejected(Exception):
     """
 
 
+class ProviderUnavailable(Exception):
+    """A read-only question could not be answered. Nothing was changed."""
+
+
+@dataclass(frozen=True)
+class Order:
+    reference: str
+    customer_email: str
+    status: str
+    total: Decimal
+    refundable: Decimal
+    currency: str
+    can_cancel: bool
+
+
 @dataclass(frozen=True)
 class OperationResult:
     status: OperationStatus
@@ -28,6 +41,17 @@ class OperationResult:
 class OperationsAdapter(Protocol):
     mode: OperationsMode
 
+    def get_order(self, reference: str) -> Order | None:
+        """The order, or None if it does not exist. Raises ProviderUnavailable."""
+        ...
+
     def execute(
         self, action: ActionType, arguments: dict[str, Any], idempotency_key: str
-    ) -> OperationResult: ...
+    ) -> OperationResult:
+        """Perform the action at most once per idempotency key."""
+        ...
+
+    def find_operation(self, idempotency_key: str) -> OperationResult | None:
+        """What happened to an earlier execute(), or None if the provider never received it.
+        Raises ProviderUnavailable."""
+        ...

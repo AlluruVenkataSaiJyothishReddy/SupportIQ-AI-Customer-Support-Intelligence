@@ -41,6 +41,7 @@ class ApprovalOut(BaseModel):
     id: uuid.UUID
     ticket_id: uuid.UUID
     action: str
+    mode: str
     arguments: dict[str, Any]
     status: str
     created_at: datetime

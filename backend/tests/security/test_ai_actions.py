@@ -27,6 +27,7 @@ def propose(world, text=CLEAN, output=REFUND, who="agent", ticket=0):
                 ticket_id=world.tickets[ticket].id,
                 source_text=text,
                 model_output=output,
+                adapter=world.adapter,
                 settings=world.settings,
             ).id
         except AppError as error:
@@ -130,6 +131,7 @@ def test_approval_rechecks_that_the_scan_was_safe(world):
             user,
             ticket_id,
             sensitive_action_adapter.validate_python(REFUND),
+            world.adapter,
             world.settings,
             security_event_id=event.id,
         )

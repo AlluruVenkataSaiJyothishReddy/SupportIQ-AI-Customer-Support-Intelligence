@@ -18,9 +18,9 @@ A `200` response means the decision was recorded. Read `operation.status` for th
 | Wrong role | A permission per action type, plus a refund limit for reviewers |
 | Approving your own request | Refused by the service and by a database constraint |
 | Reviewer changes the action | The decision body accepts no action or arguments |
-| Database row edited | A keyed signature covers the action, arguments, ticket, order, requester and expiry |
+| Database row edited | A keyed signature covers the action, arguments, ticket, order, requester, mode and expiry |
 | Arbitrary actions | Only `refund` and `cancel_order` exist, each with strict arguments |
-| Someone else's order | The order must match the ticket. There is no default order |
+| Someone else's order | The order must match the ticket and belong to its customer. There is no default order |
 | Double approval | Row lock, plus unique database indexes per approval and per order |
 | Late approval | Requests expire, after 60 minutes by default |
 | Hidden activity | Decisions and refusals go to an audit log that rejects updates and deletes |
@@ -32,13 +32,14 @@ A `200` response means the decision was recorded. Read `operation.status` for th
 | `simulated` | Demo only; nothing happened | No |
 | `confirmed` | The provider confirmed it. Impossible in demo mode | No |
 | `failed` | The provider definitely did not do it | Yes |
-| `unknown` | Timeout or unclear answer; it may have happened | No, check with the provider first |
-| `pending` | In progress, or the server stopped midway | No, check with the provider first |
+| `unknown` | Timeout or unclear answer; it may have happened | No, a manager must settle it first |
+| `pending` | In progress, or the server stopped midway | No, a manager must settle it first |
+
+See [business operations](business-operations.md) for modes and settling unclear results.
 
 ## Known limits
 
 - An order can be refunded once. A second partial refund is refused.
-- There is no tool yet for resolving `unknown` or interrupted `pending` operations.
 - Sign-in locks an account after 5 failures but does not limit attempts by IP address. Someone
   could use this to lock another person out for 15 minutes.
 - A database superuser can disable the audit trigger. Production should run the application under

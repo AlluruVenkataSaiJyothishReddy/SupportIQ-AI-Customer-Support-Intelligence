@@ -5,11 +5,12 @@ It either returns a clear verdict or raises ClassifierUnavailable. There is no d
 
 import json
 import logging
-import time
 from typing import Literal, Protocol
 
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
+
+from app.core.http import ResponseTooLarge, send_limited
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,6 @@ class LLMClassifier:
         self._client = httpx.Client(
             base_url=base_url,
             headers={"Authorization": f"Bearer {api_key}"},
-            timeout=timeout_seconds,
             transport=transport,
         )
 
@@ -84,27 +84,24 @@ class LLMClassifier:
         return verdict.verdict == "injection"
 
     def _post(self, body: dict) -> bytes:
-        # httpx timeouts apply per read, so a slow drip could hang us; enforce a total as well.
-        deadline = time.monotonic() + self._timeout
-        received = bytearray()
         try:
-            with self._client.stream("POST", "chat/completions", json=body) as response:
-                if response.status_code != 200:
-                    logger.warning("Security classifier returned HTTP %s", response.status_code)
-                    raise ClassifierUnavailable(
-                        {401: "bad_credentials", 403: "bad_credentials", 429: "rate_limited"}.get(
-                            response.status_code, "provider_error"
-                        )
-                    )
-                for chunk in response.iter_bytes():
-                    received += chunk
-                    if time.monotonic() > deadline:
-                        raise ClassifierUnavailable("timeout")
-                    if len(received) > _MAX_RESPONSE_BYTES:
-                        raise ClassifierUnavailable("invalid_response")
+            status, received = send_limited(
+                self._client,
+                "POST",
+                "chat/completions",
+                json=body,
+                timeout=self._timeout,
+                max_bytes=_MAX_RESPONSE_BYTES,
+            )
         except httpx.TimeoutException as exc:
             raise ClassifierUnavailable("timeout") from exc
+        except ResponseTooLarge as exc:
+            raise ClassifierUnavailable("invalid_response") from exc
         except httpx.HTTPError as exc:
             logger.warning("Security classifier request failed: %s", type(exc).__name__)
             raise ClassifierUnavailable("provider_error") from exc
-        return bytes(received)
+        if status != 200:
+            logger.warning("Security classifier returned HTTP %s", status)
+            reasons = {401: "bad_credentials", 403: "bad_credentials", 429: "rate_limited"}
+            raise ClassifierUnavailable(reasons.get(status, "provider_error"))
+        return received
