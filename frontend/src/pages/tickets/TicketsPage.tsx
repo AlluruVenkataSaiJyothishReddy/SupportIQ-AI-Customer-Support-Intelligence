@@ -6,17 +6,13 @@ import type { TicketPage } from "../../api/types";
 import { useSession } from "../../auth/session";
 import { PAGE_SIZE, Pager, usePage } from "../../components/Pager";
 import { TicketTable } from "../../components/TicketTable";
-import { Tabs } from "../../components/Tabs";
 import { Card, Empty, Pending, Select, buttonStyle, fieldStyle, primaryStyle } from "../../components/ui";
 import { keepWithin, useDataset } from "../../dataset";
 import { useAddress } from "../../params";
 import { NewTicket } from "./NewTicket";
 import { CATEGORIES, PRIORITIES, STATUSES } from "./options";
+import { TicketTabs } from "./TicketTabs";
 
-export const TICKET_TABS = [
-  { to: "/tickets", title: "Tickets" },
-  { to: "/tickets/approvals", title: "Approvals" },
-];
 const any = (label: string) => ({ value: "", label });
 
 export function TicketsPage() {
@@ -54,7 +50,7 @@ export function TicketsPage() {
 
   return (
     <>
-      <Tabs label="Tickets and approvals" tabs={TICKET_TABS} />
+      <TicketTabs />
       <Card
         title="Tickets"
         action={

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -61,6 +62,28 @@ class ApprovalOut(BaseModel):
     reviewer_name: str | None
     # Why the signed-in user may not decide this, or None if they may.
     cannot_decide: str | None = None
+
+
+class RefundTotal(BaseModel):
+    mode: str  # demo refunds are simulated, and are never added to real ones
+    currency: str
+    count: int
+    amount: Decimal
+
+
+class ApprovalFigures(BaseModel):
+    # Right now, whatever the period.
+    waiting: int
+    waiting_for_you: int
+    unsettled: int  # approved, but nobody knows yet whether the provider did it
+    # Requests made in the period.
+    requested: int
+    requested_by_ai: int
+    approved: int
+    rejected: int
+    expired: int
+    median_decision_minutes: float | None
+    refunds: list[RefundTotal]
 
 
 class AuditOut(BaseModel):

@@ -6,11 +6,12 @@ from fastapi import APIRouter, Depends, Query
 from app.api.deps import Adapter, AppSettings, DbSession, require_any
 from app.core.config import Settings
 from app.core.permissions import Permission
+from app.core.security import utcnow
 from app.integrations.base import OperationsAdapter
 from app.models import ApprovalRequest, ApprovalStatus, User
-from app.schemas.approvals import ApprovalCreate, ApprovalDecision, ApprovalOut
+from app.schemas.approvals import ApprovalCreate, ApprovalDecision, ApprovalFigures, ApprovalOut
 from app.services import approvals
-from app.services.analytics import DataSet
+from app.services.analytics import DataSet, Range, default_dataset, window_for
 
 router = APIRouter(prefix="/api/v1/approvals", tags=["approvals"])
 
@@ -55,6 +56,20 @@ def list_all(
     is_demo = None if dataset is None else dataset is DataSet.DEMO
     found = approvals.list_requests(db, user, status, limit, offset, ticket_id, is_demo)
     return [_describe(a, user, adapter, settings) for a in found]
+
+
+@router.get("/figures")
+def figures(
+    db: DbSession,
+    user: Reader,
+    adapter: Adapter,
+    settings: AppSettings,
+    dataset: DataSet | None = None,
+    range: Range = Range.MONTHS_6,  # noqa: A002 - the public query parameter name
+) -> ApprovalFigures:
+    dataset = dataset or default_dataset(db)
+    start = window_for(range, utcnow()).start
+    return approvals.figures(db, user, dataset is DataSet.DEMO, start, adapter, settings)
 
 
 @router.get("/{approval_id}")

@@ -5,7 +5,7 @@ import pytest
 
 from tests.integration.test_dashboard import get, history  # noqa: F401 - a fixture
 
-KINDS = ("tickets", "satisfaction", "ai", "resolution")
+KINDS = ("tickets", "satisfaction", "ai", "resolution", "approvals")
 
 
 def export(world, kind, **params):
@@ -34,6 +34,7 @@ def test_reports_match_a_hand_calculation(history):  # noqa: F811
     assert sum(r["Ratings"] for r in rows) == 3
     rows, _ = report(history, "ai")
     assert (sum(r["Resolved"] for r in rows), sum(r["Resolved by AI"] for r in rows)) == (3, 2)
+    assert sum(r["Handed to a person by AI"] for r in rows) == 0
 
     rows, _ = report(history, "resolution")
     billing = next(r for r in rows if r["Category"] == "billing")
@@ -69,6 +70,18 @@ def test_reports_need_permission(world, kind):
     for who in ("agent", "reviewer"):
         assert world.client.get(url, headers=world.auth(who)).status_code == 403
     assert get(world, who="admin", url=url, dataset="demo")["rows"] == []
+
+
+def test_only_hand_overs_by_ai_count_as_ai_hand_overs(history):  # noqa: F811
+    history.sql(
+        "INSERT INTO ticket_events (id, ticket_id, actor_kind, event, detail) "
+        "SELECT gen_random_uuid(), id, 'ai', 'escalated', '{}' FROM tickets"
+    )
+    for dataset, tickets in (("live", 5), ("demo", 2)):
+        rows, _ = report(history, "ai", dataset=dataset)
+        # Today has hand-overs but no resolved ticket, and must still get a row.
+        assert rows[-1]["Handed to a person by AI"] == tickets
+        assert (rows[-1]["Resolved"], rows[-1]["AI share (%)"]) == (0, None)
 
 
 def test_sentiment_matches_a_hand_calculation(history):  # noqa: F811

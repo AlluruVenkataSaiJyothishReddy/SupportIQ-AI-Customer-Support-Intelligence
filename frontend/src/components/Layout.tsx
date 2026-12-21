@@ -1,15 +1,18 @@
 import { FlaskConical, LogOut, Menu, X } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
+import { useWaitingForYou } from "../approvals";
 import { useSession } from "../auth/session";
 import { DatasetProvider, DatasetSwitch, useDataset } from "../dataset";
 import { words } from "../format";
 import { findPage, PAGES, showsDataset } from "../navigation";
+import { CountBadge } from "./CountBadge";
 import { Loading, openModal } from "./ui";
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user, signOut } = useSession();
   const [error, setError] = useState(false);
+  const waiting = useWaitingForYou();
   return (
     <div className="flex h-full flex-col bg-sidebar p-4">
       <div className="flex items-center gap-2.5 px-2 py-2">
@@ -27,6 +30,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           >
             <Icon aria-hidden className="size-[18px] shrink-0" />
             {title}
+            {path === "/tickets" && <CountBadge value={waiting} meaning="waiting for your decision" />}
           </NavLink>
         ))}
       </nav>

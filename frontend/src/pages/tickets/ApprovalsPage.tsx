@@ -2,12 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import type { Approval } from "../../api/types";
 import { useSession } from "../../auth/session";
-import { Tabs } from "../../components/Tabs";
 import { Card, Empty, Pending, Segmented } from "../../components/ui";
 import { useDataset } from "../../dataset";
 import { useAddress } from "../../params";
+import { ApprovalFigures } from "./ApprovalFigures";
 import { ApprovalItem } from "./ApprovalItem";
-import { TICKET_TABS } from "./TicketsPage";
+import { TicketTabs } from "./TicketTabs";
 
 const LIMIT = 100;
 
@@ -24,7 +24,7 @@ export function ApprovalsPage() {
   });
   return (
     <>
-      <Tabs label="Tickets and approvals" tabs={TICKET_TABS} />
+      <TicketTabs />
       <Card
         title={can("approvals.read_all") ? "Refund and cancellation requests" : "Your refund and cancellation requests"}
         action={
@@ -62,6 +62,9 @@ export function ApprovalsPage() {
           <Pending query={approvals} />
         )}
       </Card>
+      <div className="mt-5">
+        <ApprovalFigures own={!can("approvals.read_all")} />
+      </div>
     </>
   );
 }

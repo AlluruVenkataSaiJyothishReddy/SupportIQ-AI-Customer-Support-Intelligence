@@ -219,6 +219,19 @@ export interface Approval {
   cannot_decide: string | null;
 }
 
+export interface ApprovalFigures {
+  waiting: number;
+  waiting_for_you: number;
+  unsettled: number;
+  requested: number;
+  requested_by_ai: number;
+  approved: number;
+  rejected: number;
+  expired: number;
+  median_decision_minutes: number | null;
+  refunds: { mode: string; currency: string; count: number; amount: string }[];
+}
+
 export interface Conversation {
   id: string;
   created_at: string;

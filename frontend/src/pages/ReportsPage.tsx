@@ -14,10 +14,11 @@ const KINDS = [
   { value: "satisfaction", label: "Satisfaction", title: "Customer ratings on resolved tickets" },
   { value: "ai", label: "AI performance", title: "What AI resolved, and how it was rated" },
   { value: "resolution", label: "Resolution", title: "Resolution by category" },
+  { value: "approvals", label: "Approvals", title: "Refund and cancellation requests, and who decided them" },
 ];
 
 // The CSV file keeps the raw values, which are better for sorting and formulas.
-const READABLE = new Set(["Category", "Priority", "Status", "AI involvement"]);
+const READABLE = new Set(["Category", "Priority", "Status", "AI involvement", "Action", "Result", "Order system", "Proposed by AI"]);
 
 export function ReportsPage() {
   const { can } = useSession();

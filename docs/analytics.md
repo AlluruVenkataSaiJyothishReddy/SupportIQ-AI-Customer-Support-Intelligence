@@ -42,14 +42,30 @@ chatbot, or when an agent asks for a category suggestion.
 A customer is at risk when they have an open ticket that is negative, urgent or escalated. Up to ten
 are listed: first by escalated tickets, then urgent, then negative ones.
 
+## Approvals
+
+The Approvals page shows what became of requests made in the period.
+
+| Figure | How it is calculated |
+|---|---|
+| Approved | Share of decided requests that were approved. Waiting and expired ones do not count |
+| Typical time to decide | Median time from request to decision |
+| Refunded | Refunds the order system reported as done. Simulated, test and real refunds are shown separately |
+
+A refund that failed, or whose result is unclear, is never counted as refunded. Unclear ones get a
+warning until a manager settles them. The number in the menu counts requests you may decide yourself.
+
+`seed-demo` does not invent past approvals, so these figures stay empty until you make a request.
+
 ## Reports
 
 | Report | One row for each |
 |---|---|
 | Tickets | Ticket opened in the period |
 | Satisfaction | Day, week or month in which tickets were resolved |
-| AI performance | Day, week or month, with what AI resolved |
+| AI performance | Day, week or month, with what AI resolved and what it handed to a person |
 | Resolution | Category, for tickets opened in the period |
+| Approvals | Refund or cancellation request made in the period, with who asked, who decided and the result |
 
 The page shows the first 100 rows. The CSV file has up to 10,000, and says on every row whether it is
 demo or live data. Text that a spreadsheet would run as a formula gets a leading apostrophe. Each
@@ -59,3 +75,4 @@ download is recorded in the audit log.
 
 Everyone who signs in can see the dashboard. Only managers and admins see results of named agents;
 the server does not send the names to anyone else. Reports are also limited to managers and admins.
+Agents see approval figures for their own requests only.

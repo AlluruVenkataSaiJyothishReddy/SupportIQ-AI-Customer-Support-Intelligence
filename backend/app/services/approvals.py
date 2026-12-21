@@ -8,11 +8,11 @@
 
 import logging
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from pydantic import ValidationError
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, Numeric, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -39,6 +39,7 @@ from app.models import (
     User,
 )
 from app.schemas.actions import CancelOrderAction, RefundAction, sensitive_action_adapter
+from app.schemas.approvals import ApprovalFigures, RefundTotal
 from app.services import audit
 from app.services.operations import fetch_order
 
@@ -416,7 +417,7 @@ def list_requests(
     ticket_id: uuid.UUID | None = None,
     is_demo: bool | None = None,
 ) -> list[ApprovalRequest]:
-    _expire_overdue(db)
+    expire_overdue(db)
     query = (
         select(ApprovalRequest)
         .options(
@@ -437,7 +438,7 @@ def list_requests(
 
 
 def get_request(db: Session, user: User, approval_id: uuid.UUID) -> ApprovalRequest:
-    _expire_overdue(db)
+    expire_overdue(db)
     approval = db.get(ApprovalRequest, approval_id)
     # Someone else's request looks the same as a missing one.
     if approval is None or (
@@ -448,7 +449,85 @@ def get_request(db: Session, user: User, approval_id: uuid.UUID) -> ApprovalRequ
     return approval
 
 
-def _expire_overdue(db: Session) -> None:
+def figures(
+    db: Session,
+    user: User,
+    is_demo: bool,
+    start: datetime,
+    adapter: OperationsAdapter,
+    settings: Settings,
+) -> ApprovalFigures:
+    """What waits now, and what became of requests made since `start`. People who may only read
+    their own requests get figures about those alone."""
+    expire_overdue(db)
+    visible: list[ColumnElement[bool]] = [Ticket.is_demo == is_demo]
+    if Permission.APPROVALS_READ_ALL not in user.permissions:
+        visible.append(ApprovalRequest.requested_by_id == user.id)
+
+    def base(*columns):
+        return (
+            select(*columns)
+            .select_from(ApprovalRequest)
+            .join(ApprovalRequest.ticket)
+            .outerjoin(ApprovalRequest.operation)
+            .where(*visible)
+        )
+
+    waiting = list(
+        db.scalars(base(ApprovalRequest).where(ApprovalRequest.status == ApprovalStatus.PENDING))
+    )
+    unsettled = db.scalar(
+        base(func.count()).where(
+            BusinessOperation.status.in_([OperationStatus.UNKNOWN, OperationStatus.PENDING])
+        )
+    )
+    recent = ApprovalRequest.created_at >= start
+    total = func.count()
+    wait = ApprovalRequest.decided_at - ApprovalRequest.created_at
+    requested, by_ai, approved, rejected, expired, median = db.execute(
+        base(
+            total,
+            func.count(ApprovalRequest.security_event_id),
+            total.filter(ApprovalRequest.status == ApprovalStatus.APPROVED),
+            total.filter(ApprovalRequest.status == ApprovalStatus.REJECTED),
+            total.filter(ApprovalRequest.status == ApprovalStatus.EXPIRED),
+            func.percentile_cont(0.5).within_group(wait),
+        ).where(recent)
+    ).one()
+
+    # Only refunds the provider answered for. Money that may have moved is never counted as moved.
+    amount = ApprovalRequest.arguments["amount"].astext.cast(Numeric(14, 2))
+    currency = ApprovalRequest.arguments["currency"].astext
+    refunds = db.execute(
+        base(BusinessOperation.mode, currency, total, func.sum(amount))
+        .where(
+            recent,
+            BusinessOperation.action == ActionType.REFUND,
+            BusinessOperation.status.in_([OperationStatus.SIMULATED, OperationStatus.CONFIRMED]),
+        )
+        .group_by(BusinessOperation.mode, currency)
+        .order_by(BusinessOperation.mode, currency)
+    )
+    return ApprovalFigures(
+        waiting=len(waiting),
+        waiting_for_you=sum(why_not_decide(user, a, adapter, settings) is None for a in waiting),
+        unsettled=unsettled or 0,
+        requested=requested,
+        requested_by_ai=by_ai,
+        approved=approved,
+        rejected=rejected,
+        expired=expired,
+        median_decision_minutes=(
+            round(median.total_seconds() / 60, 2) if median is not None else None
+        ),
+        refunds=[
+            RefundTotal(mode=mode, currency=code, count=n, amount=paid)
+            for mode, code, n, paid in refunds
+        ],
+    )
+
+
+def expire_overdue(db: Session) -> None:
     db.execute(
         update(ApprovalRequest)
         .where(

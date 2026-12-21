@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.security import utcnow
-from app.models import ResolvedBy, Ticket
+from app.models import ActorKind, ApprovalRequest, ResolvedBy, Ticket, TicketEvent
 from app.services.analytics import DataSet, Range, Window, _in, _minutes, _share, window_for
+from app.services.approvals import expire_overdue
 
 MAX_ROWS = 10_000
 
@@ -23,6 +24,7 @@ class ReportKind(StrEnum):
     SATISFACTION = "satisfaction"
     AI = "ai"
     RESOLUTION = "resolution"
+    APPROVALS = "approvals"
 
 
 @dataclass(frozen=True)
@@ -124,13 +126,47 @@ def _ai(db: Session, demo: bool, window: Window) -> Report:
         .group_by(bucket)
         .order_by(bucket)
     )
-    rows = [
-        [start.date().isoformat(), resolved, by_ai, _share(by_ai, resolved), _share(good, rated_)]
-        for start, resolved, by_ai, rated_, good in db.execute(
-            _in(query, Ticket.resolved_at, window)
+    results = {
+        start: values for start, *values in db.execute(_in(query, Ticket.resolved_at, window))
+    }
+    passed_on = _bucket(window, TicketEvent.occurred_at)
+    handed_over = dict(
+        db.execute(
+            _in(
+                select(passed_on, total)
+                .join(TicketEvent.ticket)
+                .where(
+                    Ticket.is_demo == demo,
+                    TicketEvent.actor_kind == ActorKind.AI,
+                    TicketEvent.event == "escalated",
+                )
+                .group_by(passed_on),
+                TicketEvent.occurred_at,
+                window,
+            )
+        ).all()
+    )
+    rows: list[list[Cell]] = []
+    for start in sorted(results.keys() | handed_over.keys()):
+        resolved, by_ai, ratings, good = results.get(start, (0, 0, 0, 0))
+        rows.append(
+            [
+                start.date().isoformat(),
+                resolved,
+                by_ai,
+                _share(by_ai, resolved),
+                _share(good, ratings),
+                handed_over.get(start, 0),
+            ]
         )
+    columns = [
+        "Period start",
+        "Resolved",
+        "Resolved by AI",
+        "AI share (%)",
+        "AI good ratings (%)",
+        "Handed to a person by AI",
     ]
-    columns = ["Period start", "Resolved", "Resolved by AI", "AI share (%)", "AI good ratings (%)"]
     return Report(columns, rows)
 
 
@@ -162,11 +198,71 @@ def _resolution(db: Session, demo: bool, window: Window) -> Report:
     return Report(columns, rows)
 
 
+def _approvals(db: Session, demo: bool, window: Window) -> Report:
+    expire_overdue(db)
+    query = (
+        _in(
+            select(ApprovalRequest).join(ApprovalRequest.ticket), ApprovalRequest.created_at, window
+        )
+        .where(Ticket.is_demo == demo)
+        .options(
+            joinedload(ApprovalRequest.ticket).joinedload(Ticket.customer),
+            joinedload(ApprovalRequest.operation),
+            selectinload(ApprovalRequest.requested_by),
+            selectinload(ApprovalRequest.reviewer),
+        )
+        .order_by(ApprovalRequest.created_at.desc())
+        .limit(MAX_ROWS + 1)
+    )
+    found = list(db.scalars(query))
+    rows: list[list[Cell]] = [
+        [
+            a.created_at.strftime("%Y-%m-%d %H:%M"),
+            a.ticket_reference,
+            a.customer_name,
+            a.action,
+            a.order_reference,
+            a.arguments.get("amount"),
+            a.arguments.get("currency"),
+            a.arguments.get("reason"),
+            a.requested_by_name,
+            "yes" if a.proposed_by_ai else "no",
+            a.status,
+            a.reviewer_name,
+            _minutes(a.decided_at - a.created_at) if a.decided_at else None,
+            a.decision_note,
+            a.operation.status if a.operation else None,
+            a.mode,
+        ]
+        for a in found[:MAX_ROWS]
+    ]
+    columns = [
+        "Requested (UTC)",
+        "Ticket",
+        "Customer",
+        "Action",
+        "Order",
+        "Amount",
+        "Currency",
+        "Reason",
+        "Requested by",
+        "Proposed by AI",
+        "Status",
+        "Decided by",
+        "Decided in (minutes)",
+        "Note",
+        "Result",
+        "Order system",
+    ]
+    return Report(columns, rows, truncated=len(found) > MAX_ROWS)
+
+
 _BUILDERS: dict[ReportKind, Callable[[Session, bool, Window], Report]] = {
     ReportKind.TICKETS: _tickets,
     ReportKind.SATISFACTION: _satisfaction,
     ReportKind.AI: _ai,
     ReportKind.RESOLUTION: _resolution,
+    ReportKind.APPROVALS: _approvals,
 }
 
 

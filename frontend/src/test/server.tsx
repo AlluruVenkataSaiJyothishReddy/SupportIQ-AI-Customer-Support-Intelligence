@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { App, createQueryClient } from "../App";
-import type { Approval, Overview, TicketDetail, User } from "../api/types";
+import type { Approval, ApprovalFigures, Overview, TicketDetail, User } from "../api/types";
 
 export const manager: User = {
   id: "u1",
@@ -15,6 +15,8 @@ export const manager: User = {
     "knowledge.read",
     "analytics.read",
     "analytics.agents",
+    "approvals.decide.cancel_order",
+    "approvals.decide.refund",
     "approvals.read_all",
     "approvals.request",
     "audit.read",
@@ -117,6 +119,19 @@ export const approval: Approval = {
   cannot_decide: null,
 };
 
+export const approvalFigures: ApprovalFigures = {
+  waiting: 0,
+  waiting_for_you: 0,
+  unsettled: 0,
+  requested: 0,
+  requested_by_ai: 0,
+  approved: 0,
+  rejected: 0,
+  expired: 0,
+  median_decision_minutes: null,
+  refunds: [],
+};
+
 const order = {
   mode: "demo",
   is_real: false,
@@ -144,6 +159,7 @@ export function serve(routes: Record<string, Reply | ((url: URL, body: unknown) 
     "GET /tickets/t1/order": { body: order },
     "GET /assignable-users": { body: [{ id: "u2", full_name: "Alex Agent" }] },
     "GET /approvals": { body: [] },
+    "GET /approvals/figures": { body: approvalFigures },
     "GET /conversations": { body: { total: 0, items: [] } },
     "GET /analytics/sentiment": {
       body: {

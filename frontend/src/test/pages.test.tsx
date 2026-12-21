@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import { agent, approval, manager, open, row, serve, ticket } from "./server";
+import { agent, approval, approvalFigures, manager, open, row, serve, ticket } from "./server";
 
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const card = (name: string) => screen.findByRole("region", { name });
@@ -212,6 +212,47 @@ test.each([
   expect(await screen.findByText(text)).toBeInTheDocument();
   const unsettled = ["unknown", "pending"].includes(status);
   expect(screen.queryAllByRole("button", { name: "Ask the provider" })).toHaveLength(unsettled ? 1 : 0);
+});
+
+test("approval figures label simulated refunds and never add them to real ones", async () => {
+  serve({
+    "GET /approvals/figures": {
+      body: {
+        ...approvalFigures,
+        waiting: 3,
+        waiting_for_you: 2,
+        unsettled: 1,
+        requested: 9,
+        requested_by_ai: 4,
+        approved: 3,
+        rejected: 1,
+        expired: 2,
+        median_decision_minutes: 12,
+        refunds: [
+          { mode: "demo", currency: "USD", count: 2, amount: "70.00" },
+          { mode: "production", currency: "USD", count: 1, amount: "5.00" },
+        ],
+      },
+    },
+  });
+  open("/tickets/approvals");
+  const figures = within(await card("Results of all requests"));
+  expect(await figures.findByText("75%")).toBeInTheDocument(); // 3 of 4 decided
+  expect(figures.getByText("Refunded, simulated").parentElement).toHaveTextContent("$70.002 refunds, no money moved");
+  expect(figures.getByText("Refunded").parentElement).toHaveTextContent("$5.001 refund, confirmed by the provider");
+  expect(figures.getByText(/1 approved request has no clear result/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Tickets & Cases.*2 waiting for your decision/ })).toBeInTheDocument();
+});
+
+test("people who cannot decide are not asked to, and see their own figures", async () => {
+  const fetch = serve({ "GET /auth/me": { body: agent } });
+  const first = open("/tickets");
+  await screen.findByRole("link", { name: "Approvals" });
+  expect(calls(fetch, "GET /approvals/figures")).toEqual([]);
+  first.unmount();
+  open("/tickets/approvals");
+  expect(await screen.findByText("No requests were made in this period.")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Results of your requests" })).toBeInTheDocument();
 });
 
 // --- Other pages ---
