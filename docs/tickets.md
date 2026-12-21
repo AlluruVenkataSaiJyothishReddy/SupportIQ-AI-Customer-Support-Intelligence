@@ -16,6 +16,12 @@ a change is refused, none of it is saved.
 
 ## Accounts
 
+- Anyone who can open the app may sign up, but cannot sign in until an admin approves them and chooses
+  their role. Admins see a number beside Settings. No email is sent, and addresses are not checked.
+- Sign-up gives the same answer for an address that is already taken. Someone who then tries to sign
+  in could still work out that it was taken. `SIGN_UP_ENABLED=false` turns sign-up off.
+- At most 5 sign-ups a minute from one network address, and 200 waiting at once. Behind a proxy,
+  everyone shares one address.
 - Admins add accounts, change roles and deactivate people. They cannot change their own account, so
   nobody can lock everyone out or give themselves the power to approve refunds.
 - Deactivating someone ends their sessions at once. A role change also applies at once.

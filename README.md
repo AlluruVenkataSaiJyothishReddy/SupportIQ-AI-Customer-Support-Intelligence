@@ -50,7 +50,8 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173> and sign in with a demo user. The API can also be tried on its own at
+Open <http://localhost:5173> and sign in with a demo user, or create an
+account and approve it as the demo admin under Settings, then Users and roles. The API can also be tried on its own at
 <http://localhost:8000/docs>. To create a real account:
 `uv run python -m app.cli create-user --email you@example.com --name "Your Name" --role admin`
 

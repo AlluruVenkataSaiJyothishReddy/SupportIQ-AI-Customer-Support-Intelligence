@@ -293,7 +293,9 @@ export interface ManagedUser {
   full_name: string;
   roles: string[];
   is_active: boolean;
+  awaiting_approval: boolean;
   is_demo: boolean;
+  created_at: string;
 }
 
 export interface SystemStatus {

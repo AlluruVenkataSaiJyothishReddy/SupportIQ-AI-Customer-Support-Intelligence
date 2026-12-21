@@ -11,12 +11,13 @@ class TooManyRequests(AppError):
 
 
 class RateLimiter:
-    """Limits requests per person per minute, to protect the AI provider quota.
+    """Limits requests per person or address per minute.
 
     Counted in memory, so each server process has its own count.
     """
 
-    def __init__(self, per_minute: int, clock=time.monotonic):
+    def __init__(self, per_minute: int, clock=time.monotonic, what: str = "AI requests"):
+        self._what = what
         self._limit = per_minute
         self._clock = clock
         self._recent: dict[object, deque[float]] = defaultdict(deque)
@@ -29,5 +30,5 @@ class RateLimiter:
             while recent and recent[0] <= now - 60:
                 recent.popleft()
             if len(recent) >= self._limit:
-                raise TooManyRequests("Too many AI requests. Wait a minute, then try again.")
+                raise TooManyRequests(f"Too many {self._what}. Wait a minute, then try again.")
             recent.append(now)

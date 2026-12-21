@@ -337,7 +337,7 @@ test("passwords must match, and a wrong current password is reported", async () 
 
 test("admins manage others but not themselves", async () => {
   const admin = { ...manager, permissions: ["users.manage"] };
-  const other = { id: "u9", email: "sam@example.com", full_name: "Sam", roles: ["agent"], is_active: true, is_demo: false };
+  const other = { id: "u9", email: "sam@example.com", full_name: "Sam", roles: ["agent"], is_active: true, awaiting_approval: false, is_demo: false };
   const sent: unknown[] = [];
   serve({
     "GET /auth/me": { body: admin },
@@ -354,6 +354,34 @@ test("admins manage others but not themselves", async () => {
   await userEvent.click(await button("Deactivate Sam"));
   await userEvent.click((await dialog()).getByRole("button", { name: "Deactivate" }));
   await waitFor(() => expect(sent).toEqual([{ role: "reviewer" }, { is_active: false }]));
+});
+
+test("an admin approves a sign-up with a role, and can decline one", async () => {
+  const admin = { ...manager, permissions: ["users.manage"] };
+  const person = { id: "u9", email: "sam@example.com", full_name: "Sam", roles: ["agent"], is_active: false, awaiting_approval: true, is_demo: false, created_at: "2026-12-21T10:00:00Z" };
+  const sent: unknown[] = [];
+  serve({
+    "GET /auth/me": { body: admin },
+    "GET /users": { body: [person, { ...person, id: "u8", full_name: "Kim" }] },
+    "PATCH /users/u9": (_, body) => {
+      sent.push(body);
+      return { body: person };
+    },
+    "DELETE /users/u8": () => {
+      sent.push("declined");
+      return { status: 204 };
+    },
+  });
+  open("/settings/users");
+  expect(await screen.findByRole("link", { name: "Settings 2 waiting for an account" })).toBeInTheDocument();
+  expect(screen.queryByLabelText("Role of Sam")).not.toBeInTheDocument(); // not among the real accounts
+  await userEvent.click(await button("Approve Sam…"));
+  await userEvent.selectOptions((await dialog()).getByLabelText("Role"), "Reviewer");
+  await userEvent.click((await dialog()).getByRole("button", { name: "Approve" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await userEvent.click(await button("Decline Kim…"));
+  await userEvent.click((await dialog()).getByRole("button", { name: "Decline" }));
+  await waitFor(() => expect(sent).toEqual([{ role: "reviewer", is_active: true }, "declined"]));
 });
 
 test("a session that ends while saving goes back to sign-in", async () => {

@@ -1,13 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.deps import SESSION_COOKIE, AppSettings, CurrentUser, DbSession, get_token
 from app.core.config import Settings
+from app.core.errors import PermissionDenied
 from app.models import User
 from app.schemas.auth import LoginRequest, TokenResponse, UserOut
-from app.schemas.users import PasswordChange
-from app.services import auth
+from app.schemas.users import PasswordChange, SignUp
+from app.services import auth, users
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -18,6 +19,15 @@ def login(body: LoginRequest, db: DbSession, settings: AppSettings) -> TokenResp
         access_token=auth.login(db, body.email, body.password, settings),
         expires_in=settings.access_token_minutes * 60,
     )
+
+
+@router.post("/sign-up", status_code=202)
+def sign_up(body: SignUp, request: Request, db: DbSession, settings: AppSettings) -> None:
+    """Ask for an account. The answer is the same whether or not the address is already used."""
+    if not settings.sign_up_enabled:
+        raise PermissionDenied("Sign-up is turned off. Ask an administrator for an account.")
+    request.app.state.sign_up_limiter.hit(request.client.host if request.client else "")
+    users.sign_up(db, body)
 
 
 @router.post("/logout", status_code=204)

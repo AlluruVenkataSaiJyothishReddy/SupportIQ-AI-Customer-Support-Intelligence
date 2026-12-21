@@ -20,6 +20,7 @@ def _describe(user: User) -> ManagedUser:
         full_name=user.full_name,
         roles=sorted(r.name for r in user.roles),
         is_active=user.is_active,
+        awaiting_approval=user.awaiting_approval,
         is_demo=user.is_demo,
         created_at=user.created_at,
     )
@@ -38,6 +39,12 @@ def create_user(body: UserCreate, db: DbSession, admin: Admin) -> ManagedUser:
 @router.patch("/users/{user_id}")
 def update_user(user_id: uuid.UUID, body: UserUpdate, db: DbSession, admin: Admin) -> ManagedUser:
     return _describe(users.update_user(db, admin, user_id, body))
+
+
+@router.delete("/users/{user_id}", status_code=204)
+def decline_sign_up(user_id: uuid.UUID, db: DbSession, admin: Admin) -> None:
+    """Only for a request that is still waiting. Real accounts are deactivated instead."""
+    users.decline(db, admin, user_id)
 
 
 @router.get("/system/status", dependencies=[Depends(require_any(Permission.AUDIT_READ))])

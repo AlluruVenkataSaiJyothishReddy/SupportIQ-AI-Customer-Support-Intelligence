@@ -38,6 +38,33 @@ test("shows why sign-in failed and lets you try again", async () => {
   expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
 });
 
+test("signing up asks for an account, and does not pretend you are in", async () => {
+  const sent: unknown[] = [];
+  serve({
+    "GET /auth/me": signedOut,
+    "POST /auth/sign-up": (_, body) => {
+      sent.push(body);
+      return { status: 202, body: null };
+    },
+  });
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: "Create an account" }));
+  await userEvent.type(screen.getByLabelText("Name"), "Sam Lee");
+  await userEvent.type(screen.getByLabelText("Email"), "sam@example.com");
+  await userEvent.type(screen.getByLabelText(/^Password, at least/), "a long password 1");
+  await userEvent.type(screen.getByLabelText("Password again"), "a long password 2");
+  await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("do not match");
+  expect(sent).toEqual([]);
+  await userEvent.clear(screen.getByLabelText("Password again"));
+  await userEvent.type(screen.getByLabelText("Password again"), "a long password 1");
+  await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByRole("heading", { name: "Request received" })).toBeInTheDocument();
+  expect(sent).toEqual([{ full_name: "Sam Lee", email: "sam@example.com", password: "a long password 1" }]);
+  await userEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
+  expect(screen.getByRole("heading", { name: "Sign in to SupportIQ" })).toBeInTheDocument();
+});
+
 test("signing out returns to the sign-in page", async () => {
   serve({ "DELETE /auth/session": { status: 204 } });
   open();

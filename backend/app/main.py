@@ -36,6 +36,8 @@ from app.services.knowledge import fail_interrupted
 
 logger = logging.getLogger(__name__)
 
+SIGN_UPS_PER_MINUTE = 5  # from one address
+
 
 def create_app(
     settings: Settings | None = None,
@@ -65,6 +67,7 @@ def create_app(
     app.state.ai = AI(
         model or build_model(settings), index or KnowledgeIndex(settings.chroma_dir), gate
     )
+    app.state.sign_up_limiter = RateLimiter(SIGN_UPS_PER_MINUTE, what="sign-ups")
     app.state.ai_limiter = RateLimiter(settings.ai_requests_per_minute)
     app.state.session_factory = build_session_factory(engine)
 

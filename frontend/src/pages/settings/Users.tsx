@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { api } from "../../api/client";
@@ -18,17 +17,13 @@ import {
   primaryStyle,
 } from "../../components/ui";
 import { words } from "../../format";
-
-const ROLES = [
-  { value: "agent", label: "Agent", does: "Works on tickets and asks for refunds and cancellations." },
-  { value: "reviewer", label: "Reviewer", does: "Decides cancellations, and refunds up to a set limit." },
-  { value: "manager", label: "Manager", does: "Everything agents and reviewers do, with no refund limit, plus reports." },
-  { value: "admin", label: "Admin", does: "Manages accounts and reads the audit log. Cannot decide refunds." },
-];
+import { useUsers } from "../../users";
+import { ROLES } from "./roles";
+import { SignUps } from "./SignUps";
 
 export function Users() {
   const { user: me } = useSession();
-  const users = useQuery({ queryKey: ["users"], queryFn: () => api<ManagedUser[]>("/users") });
+  const users = useUsers();
   const update = useChange(({ id, ...body }: { id: string; role?: string; is_active?: boolean }) =>
     api(`/users/${id}`, { method: "PATCH", body }),
   );
@@ -38,6 +33,7 @@ export function Users() {
 
   return (
     <div className="space-y-5">
+      <SignUps />
       <Card
         title="Users"
         action={
@@ -56,7 +52,7 @@ export function Users() {
             <table className="w-full min-w-[40rem] text-left text-sm">
               <TableHead columns={["Name", "Email", "Role", "Account"]} />
               <tbody>
-                {users.data.map((u) => {
+                {users.data.filter((u) => !u.awaiting_approval).map((u) => {
                   const self = u.id === me?.id;
                   return (
                     <tr key={u.id} className="border-line border-t">

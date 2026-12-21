@@ -34,13 +34,26 @@ def login(db: Session, email: str, password: str, settings: Settings) -> str:
 
     if user is None:
         reason = "unknown_account"
-    elif not user.is_active:
+    elif not user.is_active and not user.awaiting_approval:
         reason = "inactive"
     elif user.locked_until and user.locked_until > now:
         reason = "locked"
     elif not password_ok:
         reason = "bad_password"
         _count_failure(user, settings)
+    elif user.awaiting_approval:
+        # Only someone who knows the password is told. The request may be deleted later, so it is
+        # not recorded as the actor: audit entries must keep pointing at an existing user.
+        audit.record(
+            db,
+            "auth.login",
+            "denied",
+            target_type="user",
+            target_id=user.id,
+            reason="awaiting_approval",
+        )
+        db.commit()
+        raise PermissionDenied("Your account is waiting for an administrator to approve it")
     else:
         user.failed_logins = 0
         user.locked_until = None
@@ -48,7 +61,8 @@ def login(db: Session, email: str, password: str, settings: Settings) -> str:
         db.commit()
         return create_access_token(user.id, user.token_version, settings)
 
-    audit.record(db, "auth.login", "denied", actor_id=user.id if user else None, reason=reason)
+    known = user is not None and not user.awaiting_approval
+    audit.record(db, "auth.login", "denied", actor_id=user.id if known else None, reason=reason)
     db.commit()
     raise AuthenticationError(_LOGIN_FAILED)
 

@@ -17,6 +17,7 @@ class ManagedUser(BaseModel):
     full_name: str
     roles: list[str]
     is_active: bool
+    awaiting_approval: bool
     is_demo: bool
     created_at: datetime
 
@@ -30,6 +31,14 @@ class UserCreate(_Input):
     full_name: ShortText
     password: NewPassword
     role: RoleName
+
+
+class SignUp(_Input):
+    """No role: extra fields are refused, so nobody can ask for more access than an agent."""
+
+    email: EmailStr
+    full_name: ShortText
+    password: NewPassword
 
 
 class UserUpdate(_Input):

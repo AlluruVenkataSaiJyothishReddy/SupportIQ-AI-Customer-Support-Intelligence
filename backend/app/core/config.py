@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     session_max_hours: int = Field(default=12, ge=1, le=72)
     # Turn off only for local development over plain http.
     cookie_secure: bool = True
+    # People may ask for an account. An admin still has to approve each one.
+    sign_up_enabled: bool = True
     max_failed_logins: int = Field(default=5, ge=1)
     lockout_minutes: int = Field(default=15, ge=1)
 

@@ -1,7 +1,9 @@
 import { useParams } from "react-router";
 import { useSession } from "../../auth/session";
+import { CountBadge } from "../../components/CountBadge";
 import { Tabs } from "../../components/Tabs";
 import { Empty } from "../../components/ui";
+import { useSignUps } from "../../users";
 import { AuditLog } from "./AuditLog";
 import { Profile } from "./Profile";
 import { SecurityChecks } from "./SecurityChecks";
@@ -18,6 +20,7 @@ const TABS = [
 
 export function SettingsPage() {
   const { can } = useSession();
+  const signUps = useSignUps().length;
   const { tab = "" } = useParams();
   const allowed = TABS.filter((t) => !t.needs || can(t.needs));
   const current = allowed.find((t) => t.path === tab);
@@ -25,7 +28,11 @@ export function SettingsPage() {
     <>
       <Tabs
         label="Settings"
-        tabs={allowed.map((t) => ({ to: t.path ? `/settings/${t.path}` : "/settings", title: t.title }))}
+        tabs={allowed.map((t) => ({
+          to: t.path ? `/settings/${t.path}` : "/settings",
+          title: t.title,
+          badge: t.path === "users" && <CountBadge value={signUps} meaning="waiting for an account" />,
+        }))}
       />
       {current ? <current.Panel /> : <Empty>There is nothing here that your role can open.</Empty>}
     </>
