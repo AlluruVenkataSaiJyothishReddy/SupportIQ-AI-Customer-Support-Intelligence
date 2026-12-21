@@ -1,0 +1,64 @@
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.core.errors import AuthenticationError
+from app.core.security import (
+    create_access_token,
+    decode_access_token,
+    utcnow,
+    verify_password,
+)
+from app.models import User
+from app.services import audit
+
+_LOGIN_FAILED = "Incorrect email or password"
+
+
+def login(db: Session, email: str, password: str, settings: Settings) -> str:
+    """Return an access token. Every failure gives the same message, to avoid leaking accounts."""
+    # The row lock makes concurrent guesses count one by one.
+    user = db.scalar(select(User).where(User.email == email.strip().lower()).with_for_update())
+    password_ok = verify_password(password, user.password_hash if user else None)
+    now = utcnow()
+
+    if user is None:
+        reason = "unknown_account"
+    elif not user.is_active:
+        reason = "inactive"
+    elif user.locked_until and user.locked_until > now:
+        reason = "locked"
+    elif not password_ok:
+        reason = "bad_password"
+        user.failed_logins += 1
+        if user.failed_logins >= settings.max_failed_logins:
+            user.locked_until = now + timedelta(minutes=settings.lockout_minutes)
+            user.failed_logins = 0
+    else:
+        user.failed_logins = 0
+        user.locked_until = None
+        audit.record(db, "auth.login", "success", actor_id=user.id)
+        db.commit()
+        return create_access_token(user.id, user.token_version, settings)
+
+    audit.record(db, "auth.login", "denied", actor_id=user.id if user else None, reason=reason)
+    db.commit()
+    raise AuthenticationError(_LOGIN_FAILED)
+
+
+def authenticate(db: Session, token: str, settings: Settings) -> User:
+    """Load the user behind a token. Roles and status come from the database on every request."""
+    user_id, version = decode_access_token(token, settings)
+    user = db.get(User, user_id)
+    if user is None or not user.is_active or user.token_version != version:
+        raise AuthenticationError("Invalid or expired token")
+    return user
+
+
+def logout(db: Session, user: User) -> None:
+    """Invalidate every token issued to this user, on all devices."""
+    user.token_version = User.token_version + 1
+    audit.record(db, "auth.logout", "success", actor_id=user.id)
+    db.commit()

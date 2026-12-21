@@ -1,0 +1,66 @@
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.actions import SensitiveAction
+from app.schemas.text import StorableText
+
+
+class ApprovalCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ticket_id: uuid.UUID
+    request: SensitiveAction
+
+
+class ApprovalDecision(BaseModel):
+    """A decision only. Extra fields are refused, so a reviewer cannot alter the action."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["approve", "reject"]
+    note: StorableText | None = Field(default=None, max_length=1000)
+
+
+class OperationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    mode: str
+    status: str
+    provider_reference: str | None
+    detail: str | None
+    completed_at: datetime | None
+
+
+class ApprovalOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    ticket_id: uuid.UUID
+    action: str
+    arguments: dict[str, Any]
+    status: str
+    created_at: datetime
+    expires_at: datetime
+    requested_by_id: uuid.UUID
+    reviewer_id: uuid.UUID | None
+    decided_at: datetime | None
+    decision_note: str | None
+    operation: OperationOut | None
+
+
+class AuditOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    occurred_at: datetime
+    actor_id: uuid.UUID | None
+    event: str
+    outcome: str
+    target_type: str | None
+    target_id: str | None
+    request_id: str | None
+    detail: dict[str, Any]

@@ -1,0 +1,372 @@
+"""Human approval of sensitive actions, and their execution.
+
+1. The action and its arguments come from the signed database row, never from the reviewer.
+2. A decision happens once, under a row lock, before the approval expires.
+3. The operation is recorded before the provider is called, so a crash leaves a visible
+   PENDING operation instead of a silent gap or a second attempt.
+"""
+
+import logging
+import uuid
+from datetime import timedelta
+from typing import Any, Literal
+
+from pydantic import ValidationError
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.config import OperationsMode, Settings
+from app.core.errors import Conflict, Expired, InvalidAction, NotFound, PermissionDenied
+from app.core.permissions import Permission
+from app.core.security import sign_payload, signatures_match, utcnow
+from app.integrations.base import OperationRejected, OperationResult, OperationsAdapter
+from app.models import (
+    ActionType,
+    ApprovalRequest,
+    ApprovalStatus,
+    BusinessOperation,
+    OperationStatus,
+    Ticket,
+    User,
+)
+from app.schemas.actions import CancelOrderAction, RefundAction, sensitive_action_adapter
+from app.services import audit
+
+logger = logging.getLogger(__name__)
+
+_TARGET = "approval_request"
+_DECIDE_PERMISSION = {
+    ActionType.REFUND: Permission.DECIDE_REFUND,
+    ActionType.CANCEL_ORDER: Permission.DECIDE_CANCEL_ORDER,
+}
+
+
+def _signature(approval: ApprovalRequest, settings: Settings) -> str:
+    return sign_payload(
+        {
+            "id": str(approval.id),
+            "ticket_id": str(approval.ticket_id),
+            "action": approval.action,
+            "order_reference": approval.order_reference,
+            "arguments": approval.arguments,
+            "requested_by_id": str(approval.requested_by_id),
+            "expires_at": int(approval.expires_at.timestamp()),
+        },
+        settings,
+    )
+
+
+def create_request(
+    db: Session,
+    requester: User,
+    ticket_id: uuid.UUID,
+    action: RefundAction | CancelOrderAction,
+    settings: Settings,
+) -> ApprovalRequest:
+    actor_id = requester.id
+
+    def deny(reason: str) -> None:
+        audit.record_denied(
+            db,
+            "approval.request",
+            actor_id=actor_id,
+            target_type="ticket",
+            target_id=ticket_id,
+            reason=reason,
+            action=action.action.value,
+        )
+
+    ticket = db.get(Ticket, ticket_id)
+    if ticket is None:
+        deny("ticket_not_found")
+        raise NotFound("Ticket not found")
+    if ticket.order_reference != action.order_reference:
+        deny("order_not_on_ticket")
+        raise InvalidAction("This order does not belong to the ticket")
+    if isinstance(action, RefundAction) and action.amount > settings.max_refund_amount:
+        deny("amount_over_maximum")
+        raise InvalidAction("Refund amount is above the maximum allowed")
+
+    same_action = (
+        ApprovalRequest.action == action.action.value,
+        ApprovalRequest.order_reference == action.order_reference,
+    )
+    # A lapsed request must not block a new one.
+    db.execute(
+        update(ApprovalRequest)
+        .where(
+            *same_action,
+            ApprovalRequest.status == ApprovalStatus.PENDING,
+            ApprovalRequest.expires_at <= utcnow(),
+        )
+        .values(status=ApprovalStatus.EXPIRED.value)
+    )
+    already_run = db.scalar(
+        select(BusinessOperation.id).where(
+            BusinessOperation.action == action.action.value,
+            BusinessOperation.order_reference == action.order_reference,
+            BusinessOperation.status != OperationStatus.FAILED,
+        )
+    )
+    if already_run:
+        deny("already_executed")
+        raise Conflict("This action has already been carried out or is in progress for the order")
+
+    approval = ApprovalRequest(
+        id=uuid.uuid4(),
+        ticket_id=ticket.id,
+        action=action.action.value,
+        order_reference=action.order_reference,
+        arguments=action.model_dump(mode="json"),
+        requested_by_id=actor_id,
+        # Whole seconds, so the signed value survives the database round trip exactly.
+        expires_at=(utcnow() + timedelta(minutes=settings.approval_ttl_minutes)).replace(
+            microsecond=0
+        ),
+    )
+    approval.signature = _signature(approval, settings)
+    db.add(approval)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        # The partial unique index settles races between simultaneous requests.
+        deny("duplicate_pending")
+        raise Conflict("The same action is already awaiting approval for this order") from exc
+
+    audit.record(
+        db,
+        "approval.request",
+        "success",
+        actor_id=actor_id,
+        target_type=_TARGET,
+        target_id=approval.id,
+        arguments=approval.arguments,
+    )
+    db.commit()
+    return approval
+
+
+def _authorise_reviewer(
+    reviewer: User,
+    approval: ApprovalRequest,
+    action: RefundAction | CancelOrderAction,
+    settings: Settings,
+) -> str | None:
+    """Return why the reviewer may not decide this request, or None if they may."""
+    if approval.requested_by_id == reviewer.id:
+        return "self_review"
+    if _DECIDE_PERMISSION[action.action] not in reviewer.permissions:
+        return "missing_action_permission"
+    if (
+        isinstance(action, RefundAction)
+        and action.amount > settings.reviewer_refund_limit
+        and Permission.DECIDE_REFUND_UNLIMITED not in reviewer.permissions
+    ):
+        return "amount_over_reviewer_limit"
+    return None
+
+
+_DENIAL_MESSAGES = {
+    "self_review": "You cannot decide your own request",
+    "missing_action_permission": "Your role cannot decide this type of action",
+    "amount_over_reviewer_limit": "This refund is above your limit and needs a manager",
+}
+
+
+def decide(
+    db: Session,
+    reviewer: User,
+    approval_id: uuid.UUID,
+    decision: Literal["approve", "reject"],
+    note: str | None,
+    adapter: OperationsAdapter,
+    settings: Settings,
+) -> ApprovalRequest:
+    reviewer_id = reviewer.id
+
+    def deny(reason: str, **detail: Any) -> None:
+        audit.record_denied(
+            db,
+            "approval.decide",
+            actor_id=reviewer_id,
+            target_type=_TARGET,
+            target_id=approval_id,
+            reason=reason,
+            decision=decision,
+            **detail,
+        )
+
+    # Lock the row: a concurrent decision waits here, then sees the updated status.
+    approval = db.scalar(
+        select(ApprovalRequest).where(ApprovalRequest.id == approval_id).with_for_update()
+    )
+    if approval is None:
+        deny("not_found")
+        raise NotFound("Approval request not found")
+
+    # Integrity first: nothing on a tampered row can be trusted, including its expiry.
+    try:
+        action = sensitive_action_adapter.validate_python(approval.arguments)
+    except ValidationError:
+        action = None
+    if (
+        action is None
+        or action.action.value != approval.action
+        or action.order_reference != approval.order_reference
+        or not signatures_match(approval.signature, _signature(approval, settings))
+    ):
+        logger.error("Approval %s failed its integrity check", approval_id)
+        deny("integrity_check_failed")
+        raise Conflict("This request failed its integrity check and cannot be decided")
+
+    refusal = _authorise_reviewer(reviewer, approval, action, settings)
+    if refusal:
+        deny(refusal)
+        raise PermissionDenied(_DENIAL_MESSAGES[refusal])
+
+    if approval.status != ApprovalStatus.PENDING:
+        status = approval.status
+        deny("not_pending", status=status)
+        if status == ApprovalStatus.EXPIRED:
+            raise Expired("This request has expired")
+        raise Conflict(f"This request was already {status}")
+
+    now = utcnow()
+    if approval.expires_at <= now:
+        approval.status = ApprovalStatus.EXPIRED.value
+        audit.record(
+            db,
+            "approval.decide",
+            "denied",
+            actor_id=reviewer_id,
+            target_type=_TARGET,
+            target_id=approval_id,
+            reason="expired",
+            decision=decision,
+        )
+        db.commit()
+        raise Expired("This request has expired")
+
+    approval.reviewer_id = reviewer_id
+    approval.decided_at = now
+    approval.decision_note = note
+    approval.status = (
+        ApprovalStatus.APPROVED if decision == "approve" else ApprovalStatus.REJECTED
+    ).value
+    operation = None
+    if decision == "approve":
+        operation = BusinessOperation(
+            approval=approval,
+            action=approval.action,
+            order_reference=approval.order_reference,
+            mode=adapter.mode.value,
+            status=OperationStatus.PENDING.value,
+        )
+        db.add(operation)
+        try:
+            db.flush()
+        except IntegrityError as exc:
+            deny("already_executed")
+            raise Conflict("This action has already been carried out for the order") from exc
+    audit.record(
+        db,
+        "approval.decide",
+        "success",
+        actor_id=reviewer_id,
+        target_type=_TARGET,
+        target_id=approval_id,
+        decision=decision,
+        arguments=approval.arguments,
+    )
+    db.commit()  # The decision is durable, and the lock released, before calling the provider.
+
+    if operation is not None:
+        _execute(db, operation, action, adapter, reviewer_id)
+    return approval
+
+
+def _execute(
+    db: Session,
+    operation: BusinessOperation,
+    action: RefundAction | CancelOrderAction,
+    adapter: OperationsAdapter,
+    reviewer_id: uuid.UUID,
+) -> None:
+    try:
+        result = adapter.execute(
+            action.action, action.model_dump(mode="json"), str(operation.approval_id)
+        )
+    except OperationRejected as exc:
+        result = OperationResult(OperationStatus.FAILED, f"Rejected by the provider: {exc}")
+    except Exception:
+        logger.exception("Operation %s ended without a clear outcome", operation.id)
+        result = OperationResult(
+            OperationStatus.UNKNOWN,
+            "No clear answer from the provider. It may have gone through; check before retrying.",
+        )
+    if (result.status is OperationStatus.SIMULATED) != (
+        adapter.mode is OperationsMode.DEMO
+    ) and result.status in (OperationStatus.SIMULATED, OperationStatus.CONFIRMED):
+        logger.error("Adapter %s returned an impossible status", adapter.mode)
+        result = OperationResult(
+            OperationStatus.UNKNOWN, "The integration returned a status not valid for its mode."
+        )
+
+    operation.status = result.status.value
+    operation.detail = result.detail
+    operation.provider_reference = result.provider_reference
+    if result.status in (
+        OperationStatus.SIMULATED,
+        OperationStatus.CONFIRMED,
+        OperationStatus.FAILED,
+    ):
+        operation.completed_at = utcnow()
+    audit.record(
+        db,
+        "operation.execute",
+        result.status.value,
+        actor_id=reviewer_id,
+        target_type="business_operation",
+        target_id=operation.id,
+        mode=operation.mode,
+        action=operation.action,
+        provider_reference=result.provider_reference,
+    )
+    db.commit()
+
+
+def list_requests(
+    db: Session, user: User, status: ApprovalStatus | None, limit: int, offset: int
+) -> list[ApprovalRequest]:
+    _expire_overdue(db)
+    query = select(ApprovalRequest).order_by(ApprovalRequest.created_at.desc())
+    if Permission.APPROVALS_READ_ALL not in user.permissions:
+        query = query.where(ApprovalRequest.requested_by_id == user.id)
+    if status:
+        query = query.where(ApprovalRequest.status == status)
+    return list(db.scalars(query.limit(limit).offset(offset)))
+
+
+def get_request(db: Session, user: User, approval_id: uuid.UUID) -> ApprovalRequest:
+    _expire_overdue(db)
+    approval = db.get(ApprovalRequest, approval_id)
+    # Someone else's request looks the same as a missing one.
+    if approval is None or (
+        approval.requested_by_id != user.id
+        and Permission.APPROVALS_READ_ALL not in user.permissions
+    ):
+        raise NotFound("Approval request not found")
+    return approval
+
+
+def _expire_overdue(db: Session) -> None:
+    db.execute(
+        update(ApprovalRequest)
+        .where(
+            ApprovalRequest.status == ApprovalStatus.PENDING,
+            ApprovalRequest.expires_at <= utcnow(),
+        )
+        .values(status=ApprovalStatus.EXPIRED.value)
+    )
+    db.commit()
