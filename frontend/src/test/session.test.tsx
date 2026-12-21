@@ -65,6 +65,20 @@ test("signing up asks for an account, and does not pretend you are in", async ()
   expect(screen.getByRole("heading", { name: "Sign in to SupportIQ" })).toBeInTheDocument();
 });
 
+test("a password can be shown and hidden, without submitting the form", async () => {
+  const fetch = serve({ "GET /auth/me": signedOut });
+  open();
+  const field = await screen.findByLabelText("Password");
+  await userEvent.type(field, "secret");
+  expect(field).toHaveAttribute("type", "password");
+  await userEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(field).toHaveAttribute("type", "text");
+  expect(field).toHaveValue("secret");
+  await userEvent.click(screen.getByRole("button", { name: "Hide password" }));
+  expect(field).toHaveAttribute("type", "password");
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([]);
+});
+
 test("signing out returns to the sign-in page", async () => {
   serve({ "DELETE /auth/session": { status: 204 } });
   open();

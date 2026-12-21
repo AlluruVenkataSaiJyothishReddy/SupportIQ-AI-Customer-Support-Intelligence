@@ -2,9 +2,9 @@ import { type FormEvent, useState } from "react";
 import { api } from "../../api/client";
 import { useSession } from "../../auth/session";
 import { useChange } from "../../change";
-import { Card, fieldStyle, primaryStyle } from "../../components/ui";
+import { PasswordField } from "../../components/PasswordField";
+import { Card, primaryStyle } from "../../components/ui";
 import { words } from "../../format";
-import { MIN_PASSWORD } from "../../password";
 
 const ABILITIES: Record<string, string> = {
   "tickets.read": "See tickets and conversations",
@@ -84,26 +84,9 @@ function PasswordForm() {
   const error = problem ?? change.error?.message;
   return (
     <form onSubmit={submit} className="space-y-4">
-      <label className="block text-ink-2 text-sm">
-        Current password
-        <input name="current_password" type="password" autoComplete="current-password" required className={fieldStyle} />
-      </label>
-      <label className="block text-ink-2 text-sm">
-        New password, at least {MIN_PASSWORD} characters
-        <input
-          name="new_password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={MIN_PASSWORD}
-          maxLength={256}
-          className={fieldStyle}
-        />
-      </label>
-      <label className="block text-ink-2 text-sm">
-        New password again
-        <input name="repeat" type="password" autoComplete="new-password" required className={fieldStyle} />
-      </label>
+      <PasswordField name="current_password" label="Current password" className="text-ink-2" />
+      <PasswordField name="new_password" label="New password" isNew hasRules className="text-ink-2" />
+      <PasswordField name="repeat" label="New password again" isNew className="text-ink-2" />
       {error ? (
         <p role="alert" className="text-critical text-sm">
           {error}

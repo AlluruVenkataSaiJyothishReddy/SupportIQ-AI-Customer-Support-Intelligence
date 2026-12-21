@@ -4,6 +4,7 @@ import { api } from "../../api/client";
 import type { ManagedUser } from "../../api/types";
 import { useSession } from "../../auth/session";
 import { useChange } from "../../change";
+import { PasswordField } from "../../components/PasswordField";
 import {
   Badge,
   Card,
@@ -20,7 +21,6 @@ import { words } from "../../format";
 import { useUsers } from "../../users";
 import { ROLES } from "./roles";
 import { SignUps } from "./SignUps";
-import { MIN_PASSWORD } from "../../password";
 
 export function Users() {
   const { user: me } = useSession();
@@ -132,18 +132,7 @@ export function Users() {
             Email
             <input name="email" type="email" required autoComplete="off" className={fieldStyle} />
           </label>
-          <label className="block text-ink-2 text-sm">
-            First password, at least {MIN_PASSWORD} characters
-            <input
-              name="password"
-              type="password"
-              required
-              minLength={MIN_PASSWORD}
-              maxLength={256}
-              autoComplete="new-password"
-              className={fieldStyle}
-            />
-          </label>
+          <PasswordField name="password" label="First password" isNew hasRules className="text-ink-2" />
           <Select name="role" label="Role" options={ROLES} />
           <p className="text-ink-3 text-xs">
             No email is sent. Pass the password on yourself, and ask them to change it after signing in.

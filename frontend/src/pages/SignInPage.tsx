@@ -1,8 +1,8 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { api } from "../api/client";
 import { useSession } from "../auth/session";
+import { PasswordField } from "../components/PasswordField";
 import { fieldStyle } from "../components/ui";
-import { MIN_PASSWORD } from "../password";
 
 const linkStyle = "font-medium text-accent-soft underline underline-offset-2";
 
@@ -85,10 +85,7 @@ function SignIn({ onSignUp }: { onSignUp: () => void }) {
           Email
           <input name="email" type="email" autoComplete="username" required className={fieldStyle} />
         </label>
-        <label className="block text-sm">
-          Password
-          <input name="password" type="password" autoComplete="current-password" required className={fieldStyle} />
-        </label>
+        <PasswordField name="password" label="Password" />
       </Form>
       <p className="mt-5 text-center text-ink-2 text-sm">
         New here?{" "}
@@ -138,22 +135,8 @@ function SignUp({ onSignIn }: { onSignIn: () => void }) {
           Email
           <input name="email" type="email" autoComplete="username" required className={fieldStyle} />
         </label>
-        <label className="block text-sm">
-          Password, at least {MIN_PASSWORD} characters
-          <input
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={MIN_PASSWORD}
-            maxLength={256}
-            className={fieldStyle}
-          />
-        </label>
-        <label className="block text-sm">
-          Password again
-          <input name="again" type="password" autoComplete="new-password" required className={fieldStyle} />
-        </label>
+        <PasswordField name="password" label="Password" isNew hasRules />
+        <PasswordField name="again" label="Password again" isNew />
       </Form>
       <p className="mt-5 text-center text-ink-2 text-sm">Already have an account? {back}</p>
     </Panel>
