@@ -95,7 +95,7 @@ tried on its own at <http://localhost:8000/docs>. To create a real account:
 
 ```mermaid
 flowchart LR
-    B[Browser: React] -->|/api| A[FastAPI]
+    B[Browser: React] -->|"/api"| A[FastAPI]
     A --> P[(PostgreSQL)]
     A --> C[(ChromaDB: search vectors)]
     A -->|masked text| G[Groq models]
