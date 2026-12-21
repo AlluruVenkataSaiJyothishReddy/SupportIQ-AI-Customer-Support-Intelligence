@@ -222,7 +222,7 @@ def test_changing_the_stored_mode_breaks_the_signature(world):
 
 def test_demo_tickets_cannot_reach_production(world):
     world.adapter.mode = OperationsMode.PRODUCTION
-    world.sql("UPDATE tickets SET is_demo = true")
+    world.sql("UPDATE customers SET is_demo = true")
     assert world.request_action().status_code == 422
     assert world.audit("approval.request")[0].detail["reason"] == "demo_ticket_in_production"
 

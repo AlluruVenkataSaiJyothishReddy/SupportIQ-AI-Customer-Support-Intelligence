@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
-from sqlalchemy import DateTime, MetaData, func
+from sqlalchemy import CheckConstraint, DateTime, MetaData, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -23,3 +24,9 @@ class IdMixin:
 
 class CreatedAtMixin:
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+def one_of(column: str, enum: type[StrEnum]) -> CheckConstraint:
+    """The database accepts only the enum's values. NULL passes if the column allows it."""
+    values = ", ".join(repr(member.value) for member in enum)
+    return CheckConstraint(f"{column} IN ({values})", name=f"{column}_valid")

@@ -56,4 +56,4 @@ def test_demo_seed_is_labelled_and_runs_once(settings, monkeypatch, capsys):
     assert "already exists" in capsys.readouterr().err
     with create_app(settings).state.session_factory() as db:
         users = list(db.scalars(select(User)))
-        assert len(users) == 4 and all(u.is_demo for u in users)
+        assert len(users) == 7 and all(u.is_demo for u in users)

@@ -7,24 +7,14 @@ python -m app.cli check-ai-security
 
 import argparse
 import getpass
-import secrets
 import sys
-
-from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.db import build_engine, build_session_factory
 from app.core.permissions import RoleName
-from app.integrations.demo import DEMO_CUSTOMER_EMAIL
-from app.models import Customer, Ticket
 from app.security.gate import build_gate
+from app.services import demo_data
 from app.services.users import create_user
-
-DEMO_TICKETS = [
-    ("Refund for a duplicate charge", "ORD-90001"),
-    ("Cancel my order before it ships", "ORD-90002"),
-    ("Refund for a damaged desk lamp", "ORD-90003"),
-]
 
 
 def main() -> int:
@@ -88,31 +78,22 @@ def check_ai_security() -> int:
 
 
 def seed_demo(db) -> None:
-    if db.scalar(select(Customer.id).where(Customer.is_demo)):
+    """Create whatever demo data is missing. Safe to run again after an upgrade."""
+    created = demo_data.create_users(db)
+    if created:
+        print("Demo users (passwords are random and shown only once):")
+        for role, email, password in created:
+            print(f"  {role:<9} {email:<28} {password}")
+    order_tickets = demo_data.create_order_tickets(db)
+    if order_tickets:
+        print("Demo tickets with an order, for trying refunds and cancellations:")
+        for t in order_tickets:
+            print(f"  {t.id}  {t.order_reference}  {t.subject}")
+    history = demo_data.create_history(db)
+    if history:
+        print(f"Demo history: {history} invented tickets over the last {demo_data.MONTHS} months")
+    if not (created or order_tickets or history):
         raise ValueError("Demo data already exists")
-    print("Demo users (passwords are random and shown only once):")
-    for role in RoleName:
-        password = secrets.token_urlsafe(12)
-        email = f"demo.{role.value}@example.com"
-        create_user(
-            db,
-            email=email,
-            full_name=f"Demo {role.value.title()}",
-            password=password,
-            role=role,
-            is_demo=True,
-        )
-        print(f"  {role.value:<9} {email:<28} {password}")
-    customer = Customer(name="Demo Customer", email=DEMO_CUSTOMER_EMAIL, is_demo=True)
-    tickets = [
-        Ticket(customer=customer, subject=s, order_reference=o, is_demo=True)
-        for s, o in DEMO_TICKETS
-    ]
-    db.add_all(tickets)
-    db.commit()
-    print("Demo tickets:")
-    for t in tickets:
-        print(f"  {t.id}  {t.order_reference}  {t.subject}")
 
 
 if __name__ == "__main__":

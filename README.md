@@ -60,7 +60,8 @@ Tests start their own temporary PostgreSQL.
 Nobody can decide their own request.
 
 More detail: [approval security](docs/approval-security.md),
-[AI security](docs/ai-security.md) and [business operations](docs/business-operations.md).
+[AI security](docs/ai-security.md), [business operations](docs/business-operations.md) and the
+[database](docs/database.md).
 
 ## Licence
 

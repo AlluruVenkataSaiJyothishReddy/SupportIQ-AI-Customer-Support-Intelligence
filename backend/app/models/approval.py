@@ -7,7 +7,7 @@ from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Tex
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, CreatedAtMixin, IdMixin
+from app.models.base import Base, CreatedAtMixin, IdMixin, one_of
 from app.models.ticket import Ticket
 from app.models.user import User
 
@@ -32,18 +32,14 @@ class OperationStatus(StrEnum):
     UNKNOWN = "unknown"  # it may have happened; a person must reconcile
 
 
-def _one_of(column: str, enum: type[StrEnum]) -> str:
-    return f"{column} IN ({', '.join(repr(m.value) for m in enum)})"
-
-
 _MODE_VALID = "mode IN ('demo', 'sandbox', 'production')"
 
 
 class ApprovalRequest(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "approval_requests"
     __table_args__ = (
-        CheckConstraint(_one_of("action", ActionType), name="action_valid"),
-        CheckConstraint(_one_of("status", ApprovalStatus), name="status_valid"),
+        one_of("action", ActionType),
+        one_of("status", ApprovalStatus),
         CheckConstraint(_MODE_VALID, name="mode_valid"),
         CheckConstraint(
             "reviewer_id IS NULL OR reviewer_id <> requested_by_id", name="no_self_review"
@@ -95,8 +91,8 @@ class ApprovalRequest(IdMixin, CreatedAtMixin, Base):
 class BusinessOperation(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "business_operations"
     __table_args__ = (
-        CheckConstraint(_one_of("action", ActionType), name="action_valid"),
-        CheckConstraint(_one_of("status", OperationStatus), name="status_valid"),
+        one_of("action", ActionType),
+        one_of("status", OperationStatus),
         CheckConstraint(_MODE_VALID, name="mode_valid"),
         # The database itself refuses a demo result recorded as real, and the reverse.
         CheckConstraint("status <> 'confirmed' OR mode <> 'demo'", name="demo_never_confirmed"),
