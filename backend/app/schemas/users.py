@@ -8,7 +8,8 @@ from app.core.permissions import RoleName
 from app.schemas.text import StorableText
 from app.schemas.tickets import ShortText
 
-NewPassword = Annotated[StorableText, Field(min_length=12, max_length=256)]
+MIN_PASSWORD_LENGTH = 6  # also in frontend/src/password.ts
+NewPassword = Annotated[StorableText, Field(min_length=MIN_PASSWORD_LENGTH, max_length=256)]
 
 
 class ManagedUser(BaseModel):

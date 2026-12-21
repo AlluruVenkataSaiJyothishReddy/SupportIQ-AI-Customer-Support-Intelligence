@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { api } from "../api/client";
 import { useSession } from "../auth/session";
 import { fieldStyle } from "../components/ui";
+import { MIN_PASSWORD } from "../password";
 
 const linkStyle = "font-medium text-accent-soft underline underline-offset-2";
 
@@ -138,13 +139,13 @@ function SignUp({ onSignIn }: { onSignIn: () => void }) {
           <input name="email" type="email" autoComplete="username" required className={fieldStyle} />
         </label>
         <label className="block text-sm">
-          Password, at least 12 characters
+          Password, at least {MIN_PASSWORD} characters
           <input
             name="password"
             type="password"
             autoComplete="new-password"
             required
-            minLength={12}
+            minLength={MIN_PASSWORD}
             maxLength={256}
             className={fieldStyle}
           />

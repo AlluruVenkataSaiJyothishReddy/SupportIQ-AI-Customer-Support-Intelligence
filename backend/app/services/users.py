@@ -9,10 +9,9 @@ from app.core.errors import Conflict, NotFound, PermissionDenied, ServiceUnavail
 from app.core.permissions import RoleName
 from app.core.security import hash_password
 from app.models import Role, User
-from app.schemas.users import SignUp, UserCreate, UserUpdate
+from app.schemas.users import MIN_PASSWORD_LENGTH, SignUp, UserCreate, UserUpdate
 from app.services import audit
 
-MIN_PASSWORD_LENGTH = 12
 # So that a script cannot fill the database, or hide real requests among thousands.
 MAX_WAITING = 200
 

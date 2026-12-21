@@ -25,5 +25,7 @@ a change is refused, none of it is saved.
 - Admins add accounts, change roles and deactivate people. They cannot change their own account, so
   nobody can lock everyone out or give themselves the power to approve refunds.
 - Deactivating someone ends their sessions at once. A role change also applies at once.
+- Passwords need at least 6 characters, which is short for real customer data. Raise
+  `MIN_PASSWORD_LENGTH` before using the app outside a demo.
 - Changing your password signs you out everywhere else. Wrong guesses count towards the sign-in lock.
 - AI, integration and approval settings are read-only in the app. They are set in `backend/.env`.

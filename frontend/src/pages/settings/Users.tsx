@@ -20,6 +20,7 @@ import { words } from "../../format";
 import { useUsers } from "../../users";
 import { ROLES } from "./roles";
 import { SignUps } from "./SignUps";
+import { MIN_PASSWORD } from "../../password";
 
 export function Users() {
   const { user: me } = useSession();
@@ -132,12 +133,12 @@ export function Users() {
             <input name="email" type="email" required autoComplete="off" className={fieldStyle} />
           </label>
           <label className="block text-ink-2 text-sm">
-            First password, at least 12 characters
+            First password, at least {MIN_PASSWORD} characters
             <input
               name="password"
               type="password"
               required
-              minLength={12}
+              minLength={MIN_PASSWORD}
               maxLength={256}
               autoComplete="new-password"
               className={fieldStyle}

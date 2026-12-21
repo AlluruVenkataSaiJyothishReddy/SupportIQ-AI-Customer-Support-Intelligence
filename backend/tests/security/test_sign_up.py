@@ -84,6 +84,11 @@ def test_nobody_can_ask_for_a_role_or_skip_approval(world, extra):
     assert find(world) is None
 
 
+@pytest.mark.parametrize(("password", "status"), [("abcde", 422), ("abcdef", 202)])
+def test_a_password_needs_six_characters(world, password, status):
+    assert sign_up(world, password=password).status_code == status
+
+
 def test_a_taken_address_gets_the_same_answer_and_changes_nothing(world):
     fresh, taken = sign_up(world), sign_up(world, email="AGENT@example.com")
     assert (fresh.status_code, fresh.content) == (taken.status_code, taken.content)

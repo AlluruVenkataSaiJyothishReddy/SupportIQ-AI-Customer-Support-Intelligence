@@ -4,6 +4,7 @@ import { useSession } from "../../auth/session";
 import { useChange } from "../../change";
 import { Card, fieldStyle, primaryStyle } from "../../components/ui";
 import { words } from "../../format";
+import { MIN_PASSWORD } from "../../password";
 
 const ABILITIES: Record<string, string> = {
   "tickets.read": "See tickets and conversations",
@@ -88,13 +89,13 @@ function PasswordForm() {
         <input name="current_password" type="password" autoComplete="current-password" required className={fieldStyle} />
       </label>
       <label className="block text-ink-2 text-sm">
-        New password, at least 12 characters
+        New password, at least {MIN_PASSWORD} characters
         <input
           name="new_password"
           type="password"
           autoComplete="new-password"
           required
-          minLength={12}
+          minLength={MIN_PASSWORD}
           maxLength={256}
           className={fieldStyle}
         />
