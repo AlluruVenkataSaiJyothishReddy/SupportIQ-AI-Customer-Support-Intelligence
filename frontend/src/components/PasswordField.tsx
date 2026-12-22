@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from "lucide-react";
 import { useId, useState } from "react";
 import { MIN_PASSWORD } from "../password";
 import { fieldStyle } from "./ui";
@@ -20,6 +21,8 @@ export function PasswordField({
 }) {
   const id = useId();
   const [shown, setShown] = useState(false);
+  const action = shown ? "Hide password" : "Show password";
+  const Icon = shown ? EyeOff : Eye;
   return (
     <div className={`text-sm ${className}`}>
       <label htmlFor={id}>{hasRules ? `${label}, at least ${MIN_PASSWORD} characters` : label}</label>
@@ -35,15 +38,17 @@ export function PasswordField({
           required
           minLength={hasRules ? MIN_PASSWORD : undefined}
           maxLength={256}
-          className={`${fieldStyle} pr-16`}
+          className={`${fieldStyle} pr-12`}
         />
         <button
           type="button"
           aria-controls={id}
+          aria-label={action}
+          title={action}
           onClick={() => setShown(!shown)}
-          className="absolute inset-y-0 right-0 rounded-r-lg px-3 font-medium text-accent-soft text-xs hover:text-ink"
+          className="absolute inset-y-0 right-0 rounded-r-lg px-3 text-accent-soft hover:text-ink"
         >
-          {shown ? "Hide" : "Show"} <span className="sr-only">password</span>
+          <Icon aria-hidden className="size-4" />
         </button>
       </div>
     </div>
