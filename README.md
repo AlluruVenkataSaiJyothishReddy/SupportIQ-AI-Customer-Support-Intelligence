@@ -18,6 +18,8 @@ Built by **[Alluru Venkata Sai Jyothish Reddy](https://github.com/AlluruVenkataS
 
 **Live application:** coming soon
 
+**Demo video:** [Watch the demo](PASTE_YOUR_VIDEO_LINK_HERE)
+
 ### 🔑 Demo Logins
 
 Use these logins to try the demo. No sign-up or approval is needed: open the live link, enter one
