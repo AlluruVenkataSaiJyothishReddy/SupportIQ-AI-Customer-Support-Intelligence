@@ -56,7 +56,13 @@ export function Profile() {
         <p className="mt-3 text-ink-3 text-xs">Nobody can decide their own request, whatever their role.</p>
       </Card>
       <Card title="Change password">
-        <PasswordForm />
+        {user.is_demo ? (
+          <p className="text-ink-2 text-sm">
+            This is a shared demo account, so its password cannot be changed.
+          </p>
+        ) : (
+          <PasswordForm />
+        )}
       </Card>
     </div>
   );

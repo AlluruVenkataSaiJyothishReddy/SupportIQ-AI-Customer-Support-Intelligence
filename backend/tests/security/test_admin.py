@@ -98,6 +98,16 @@ def test_password_change_ends_other_sessions(world):
     assert login(world, "agent@example.com", CHANGE["new_password"]) == 200
 
 
+def test_shared_demo_accounts_cannot_change_their_password(world):
+    world.sql("UPDATE users SET is_demo = true WHERE email = 'agent@example.com'")
+    r = world.client.post("/api/v1/auth/password", headers=world.auth("agent"), json=CHANGE)
+    assert r.status_code == 403
+    assert me(world, "agent") == 200  # still signed in
+    assert login(world, "agent@example.com", PASSWORD) == 200
+    assert login(world, "agent@example.com", CHANGE["new_password"]) == 401
+    assert world.audit("auth.password_change")[-1].detail["reason"] == "demo_account"
+
+
 def test_an_open_session_cannot_be_used_to_guess_the_password(world):
     url, headers = "/api/v1/auth/password", world.auth("agent")
     for _ in range(world.settings.max_failed_logins):

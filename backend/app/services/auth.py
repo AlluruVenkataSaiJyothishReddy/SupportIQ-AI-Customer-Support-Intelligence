@@ -100,6 +100,11 @@ def change_password(db: Session, user: User, current: str, new: str, settings: S
         .with_for_update()
         .execution_options(populate_existing=True)
     )
+    # Demo accounts are shared, so one visitor must not lock the next one out.
+    if user.is_demo:
+        audit.record(db, "auth.password_change", "denied", actor_id=user.id, reason="demo_account")
+        db.commit()
+        raise PermissionDenied("Shared demo accounts cannot change their password")
     # Guesses count towards the sign-in lock, so an open session cannot be used to try passwords.
     locked = user.locked_until is not None and user.locked_until > utcnow()
     if locked or not verify_password(current, user.password_hash):
