@@ -18,7 +18,7 @@ Built by **[Alluru Venkata Sai Jyothish Reddy](https://github.com/AlluruVenkataS
 
 **Live application:** coming soon
 
-**Demo video:** https://github.com/AlluruVenkataSaiJyothishReddy/SupportIQ-AI-Customer-Support-Intelligence/raw/refs/heads/main/assets/supportiq-demo.mp4
+**Demo video:** [Watch the demo (4 min 43 s)](assets/supportiq-demo.mp4)
 
 
 
