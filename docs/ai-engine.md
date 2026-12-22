@@ -69,8 +69,10 @@ Search, measured on 2026-12-21 with 28 questions that were not used for tuning:
 | Nothing found although an article answers it | 10% |
 | Off-topic question refused | 8 of 8 |
 
-This is a small test on five short invented articles. Answers and classification have **not** been
-measured yet: it takes about 36 requests, a third of the free daily limit. `reindex-knowledge` also
+This is a small test on five short invented articles. On 2026-12-22, with `openai/gpt-oss-120b`,
+answers cited the right article for 17 of 20 answerable questions and declined the other 3, declined
+all 8 off-topic ones, and classification got 16 of 16 categories and 15 of 16 priorities right. A run
+takes about 36 requests, a third of the free daily limit. `reindex-knowledge` also
 removes leftover vectors, which can otherwise crowd real passages out of the results.
 
 ## Voice

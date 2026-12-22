@@ -1,5 +1,5 @@
 #!/bin/sh
-# Writes supportiq/.env with new random secrets. Never changes an existing file.
+# Writes .env in the project's main folder (next to compose.yaml) with new random secrets. Never changes an existing file.
 set -eu
 cd "$(dirname "$0")/.."
 if [ -e .env ]; then

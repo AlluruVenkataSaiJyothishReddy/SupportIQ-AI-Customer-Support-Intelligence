@@ -1,9 +1,8 @@
 # Running with Docker
 
-**The containers have not been built or started yet**, because Docker was not available where they
-were written. Their parts were checked without Docker on 2026-12-21: the locked installs, the
-migrations, the app under its restricted database user, and every page in Chrome under the same
-security headers. The Caddy and Compose files themselves have not been run.
+**Tested on 2026-12-22** with Docker Desktop 29.10 on a Mac (Apple Silicon): the four containers build and
+start, the migrations run, and sign-in, the chatbot, AI suggestions, knowledge search and the approval
+flow work at <http://localhost:8080>. The HTTPS setup (`compose.https.yaml`) has not been tried yet.
 
 You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.24 or newer, and about 4 GB of
 free disk space.
@@ -15,7 +14,7 @@ docker compose run --rm api python -m app.cli seed-demo             # optional; 
 docker compose up -d
 ```
 
-Open <http://localhost:8080>. For the chatbot, put a Groq key in `supportiq/.env` as `LLM_API_KEY` and
+Open <http://localhost:8080>. For the chatbot, put a Groq key in `.env` (in the main folder, next to `compose.yaml`) as `LLM_API_KEY` and
 run `docker compose up -d` again. This is a separate file and database from `backend/.env`.
 
 To start without demo data, make your own admin:
