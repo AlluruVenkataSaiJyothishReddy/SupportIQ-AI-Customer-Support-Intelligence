@@ -3,6 +3,7 @@
 > agent that answers from your own documents, blocks prompt injection, and lets only a person approve
 > refunds and cancellations.
 
+[![CI](https://github.com/AlluruVenkataSaiJyothishReddy/SupportIQ-AI-Customer-Support-Intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/AlluruVenkataSaiJyothishReddy/SupportIQ-AI-Customer-Support-Intelligence/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12-009688?logo=fastapi&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
@@ -459,7 +460,7 @@ Nobody can decide their own request. The reviewer limit is set by `REVIEWER_REFU
 - Refunds and cancellations are **simulated**, or run against the bundled sandbox. No money moves.
 - Replies are saved but not sent, because there is no email or chat connection.
 - The AI test sets are small (20 answerable questions, 16 tickets), so the results above are a sanity check, not a benchmark.
-- CI has not run on GitHub yet, and the HTTPS Docker setup has not been tried on a real server.
+- The app is not online yet, and the HTTPS Docker setup has not been tried on a real server.
 - Passwords need only 6 characters, which is fine for a demo but should be raised for real use.
 
 ---
