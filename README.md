@@ -342,14 +342,45 @@ To create your own admin account:
 
 ---
 
-### 2. Docker Setup
+### 2. Docker Setup (easiest: one tool, five commands)
 
-```bash
-./docker/setup.sh          # writes .env with new random secrets
-docker compose up -d --build
-```
+You need only [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Mac, Windows or
+Linux) and about 4 GB of free disk space. On Windows, run the commands in Git Bash or WSL.
 
-Open `http://localhost:8080`. Tested with Docker Desktop on a Mac (Apple Silicon) on 2026-12-22: sign-in, the chatbot, AI suggestions, knowledge search and the approval flow all work. The HTTPS setup (`compose.https.yaml`) has not been tried yet.
+1. **Download the project**:
+   ```bash
+   git clone https://github.com/AlluruVenkataSaiJyothishReddy/SupportIQ-AI-Customer-Support-Intelligence.git
+   cd SupportIQ-AI-Customer-Support-Intelligence
+   ```
+
+2. **Create the settings file** with new random secrets:
+   ```bash
+   ./docker/setup.sh
+   ```
+   For the chatbot and AI suggestions, open the new `.env` file and paste a free
+   [Groq API key](https://console.groq.com) after `LLM_API_KEY=`. Without a key, everything except
+   the AI features still works.
+
+3. **Build and start** (the first build takes a few minutes):
+   ```bash
+   docker compose up -d --build
+   ```
+
+4. **Add the demo data and demo accounts**:
+   ```bash
+   docker compose run --rm api python -m app.cli seed-demo
+   ```
+   This prints a demo admin, manager, reviewer and agent with their passwords. They are shown only
+   once, so copy them.
+
+5. **Open `http://localhost:8080`**, sign in with one of those accounts and check that
+   **Demo data** is selected at the top right.
+
+To stop it: `docker compose down` (your data is kept). To start it again: `docker compose up -d`.
+
+Tested with Docker Desktop on a Mac (Apple Silicon) on 2026-12-22: sign-in, the chatbot, AI
+suggestions, knowledge search and the approval flow all work. The HTTPS setup
+(`compose.https.yaml`) has not been tried yet.
 See [deployment](docs/deployment.md) for HTTPS, backups and updates.
 
 ---
